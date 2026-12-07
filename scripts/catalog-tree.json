@@ -1,0 +1,50 @@
+{
+  "_note": "Seed tree taken from the Figma mega menu + Cat Accessories / Dog Collars & Leashes pages. Edit freely, then run: node scripts/migrateCatalog.js --apply. Re-running is safe (it only creates what is missing). 'group' lets the Shop All page show one 'Toys' pill spanning Dogs + Cats.",
+  "petTypes": [
+    {
+      "name": "Dogs", "slug": "dogs", "sortOrder": 1,
+      "categories": [
+        { "name": "Dog Toys", "group": "toys" },
+        { "name": "Dog Treats & Food", "group": "treats-food" },
+        {
+          "name": "Dog Collars & Leashes", "group": "accessories",
+          "children": [
+            "Dog Collars", "Dog Leashes", "Dog Harnesses", "ID Tags & Charms", "Walking Accessories",
+            "Hands-Free Leashes", "Leather Leads", "Rope Leads", "Waste Bag Dispensers", "Reflective Gear"
+          ]
+        },
+        { "name": "Dog Accessories", "group": "accessories" },
+        { "name": "Dog Beds", "group": "beds" },
+        { "name": "Dog Grooming", "group": "grooming" },
+        { "name": "Dog Feeding", "group": "feeding" },
+        { "name": "Dog Travel Accessories", "group": "travel" },
+        { "name": "Dog Health & Wellness", "group": "health" }
+      ]
+    },
+    {
+      "name": "Cats", "slug": "cats", "sortOrder": 2,
+      "categories": [
+        { "name": "Cat Toys", "group": "toys" },
+        { "name": "Cat Treats & Food", "group": "treats-food" },
+        {
+          "name": "Cat Accessories", "group": "accessories",
+          "children": [
+            "Cat Collars", "Cat Harnesses", "Cat Leashes", "ID Tags", "Food & Bowls", "Feeding Mats",
+            "Cat Beds", "Blankets", "Cat Carriers", "Travel Bags", "Grooming Brushes", "Nail Clippers",
+            "Interactive Toys", "Cat Scratchers", "Cat Furniture", "Litter Mats", "Litter Scoops", "Other Essentials"
+          ]
+        },
+        { "name": "Cat Collars & Harnesses", "group": "accessories" },
+        { "name": "Cat Beds & Sleeping", "group": "beds" },
+        { "name": "Cat Feeding & Water Bowls", "group": "feeding" },
+        { "name": "Cat Grooming & Hygiene", "group": "grooming" },
+        { "name": "Cat Clothing", "group": "clothing" },
+        { "name": "Cat Litter & Litter Accessories", "group": "litter" },
+        { "name": "Cat Scratchers & Furniture", "group": "furniture" },
+        { "name": "Cat Travel Accessories", "group": "travel" },
+        { "name": "Cat Training & Enrichment", "group": "enrichment" },
+        { "name": "Cat Health & Wellness", "group": "health" }
+      ]
+    }
+  ]
+}

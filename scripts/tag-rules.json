@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "name": "dog items",
+      "when": {
+        "categoryWords": ["dog"],
+        "titleWords": ["dog", "puppy", "canine"]
+      },
+      "add": ["dog"]
+    },
+    {
+      "name": "cat items",
+      "when": {
+        "categoryWords": ["cat"],
+        "titleWords": ["cat", "kitten", "feline"]
+      },
+      "add": ["cat"]
+    },
+    {
+      "name": "gift sets",
+      "when": {
+        "titleWords": ["hamper", "gift set"]
+      },
+      "add": ["gift-sets"]
+    },
+    {
+      "name": "botanical",
+      "when": {
+        "titleWords": ["botanical", "lavender", "herbal"]
+      },
+      "add": ["botanical"]
+    }
+  ]
+}
