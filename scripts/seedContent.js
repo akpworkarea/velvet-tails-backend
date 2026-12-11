@@ -9,6 +9,7 @@
 //   node scripts/seedContent.js           dry run
 //   node scripts/seedContent.js --apply   write
 
+import dns from 'node:dns';
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import Collection from '../models/Collection.js';
@@ -35,7 +36,7 @@ const COLLECTIONS = [
 const BANNERS = [
   { placement: 'announcement', title: 'Free shipping on orders over {freeShipping}', sortOrder: 1 },
   { placement: 'announcement', title: 'Loved by 50,000+ happy pet parents ★★★★★', sortOrder: 2 },
-  { placement: 'hero', eyebrow: 'PREMIUM ESSENTIALS', title: 'Everything They Love. Everything They Need.', body: 'Thoughtfully selected essentials, artisanal toys, nutrient-rich treats, and plush ergonomic lounging for the companion who makes your house feel like home.', ctaLabel: 'Shop Now', ctaUrl: '/shop' },
+  { placement: 'hero', eyebrow: 'PREMIUM ESSENTIALS', title: 'Everything They Love.', titleAccent: 'Everything They Need.', body: 'Thoughtfully selected essentials, artisanal toys, nutrient-rich treats, and plush ergonomic lounging for the companion who makes your house feel like home.', ctaLabel: 'Shop Now', ctaUrl: '/shop' },
   { placement: 'promo_carousel', eyebrow: 'SPECIAL OFFER', title: 'UP TO 30% OFF', body: 'On selected pet essentials & artisanal treats. Handpicked nutrition and organic playthings.', ctaLabel: 'Shop Now', ctaUrl: '/collections/sale-offers' },
   { placement: 'menu_promo', eyebrow: 'ATELIER SELECTION', title: 'Made for Pets. Chosen with Love.', body: 'Discover thoughtfully selected essentials for everyday pet moments.', ctaLabel: 'Explore Collection', ctaUrl: '/shop' },
   { placement: 'category_tile', title: 'Toys', ctaLabel: 'Explore now', ctaUrl: '/shop?group=toys', sortOrder: 1 },
@@ -49,7 +50,20 @@ const BANNERS = [
 
 const POPULAR = ['Cat Collars', 'Dog Toys', 'Cat Beds', 'Whisker Bowls', 'Grooming', 'Scratching Posts', 'Organic Treats'];
 
-await mongoose.connect(process.env.MONGO_URI);
+// Same DNS workaround as server.js: some networks refuse the SRV lookup that mongodb+srv:// needs
+// (error "querySrv ECONNREFUSED").
+dns.setServers(['8.8.8.8', '1.1.1.1']);
+if (!process.env.MONGO_URI) {
+  console.error('MONGO_URI is not set. Run this from the backend folder (where your .env lives).');
+  process.exit(1);
+}
+try {
+  await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000 });
+} catch (err) {
+  console.error(`\nCould not connect to MongoDB: ${err.message}`);
+  console.error('Check: internet / VPN, and that your IP is allowed in Atlas -> Network Access.');
+  process.exit(1);
+}
 const made = { collections: 0, banners: 0, popular: false };
 const say = (...m) => console.log(APPLY ? '' : '[dry-run]', ...m);
 

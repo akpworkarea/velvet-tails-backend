@@ -1,0 +1,21 @@
+--******* seedDemoCatalog--for pet, category, product ,review ,collection mock data *******--
+
+check:- node scripts/seedDemoCatalog.js
+apply:- node scripts/seedDemoCatalog.js --apply  
+to remove applied:- node scripts/seedDemoCatalog.js --clean --apply
+
+
+
+--********** seedDemoBanners--for banners mock data *******-- 
+
+check:- node scripts/seedDemoBanners.js
+apply:- node scripts/seedDemoBanners.js --apply  
+to remove applied:- node scripts/seedDemoBanners.js --clean --apply
+
+
+
+
+
+
+
+

@@ -23,6 +23,7 @@ export const presentBanner = (b, settings) => ({
   placement: b.placement,
   eyebrow: b.eyebrow || '',
   title: fillTokens(b.title, settings),
+  titleAccent: fillTokens(b.titleAccent, settings),
   subtitle: fillTokens(b.subtitle, settings),
   body: fillTokens(b.body, settings),
   ctaLabel: b.ctaLabel || '',

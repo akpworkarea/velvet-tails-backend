@@ -15,6 +15,7 @@ const BannerSchema = new mongoose.Schema({
   placement: { type: String, enum: PLACEMENTS, required: true },
   eyebrow: { type: String, trim: true, maxlength: 60, default: '' },         // "SPECIAL OFFER"
   title: { type: String, required: true, trim: true, maxlength: 160 },
+  titleAccent: { type: String, trim: true, maxlength: 80, default: '' },      // hero only: words shown in the gold highlight block after the title
   subtitle: { type: String, trim: true, maxlength: 200, default: '' },
   body: { type: String, trim: true, maxlength: 500, default: '' },
   ctaLabel: { type: String, trim: true, maxlength: 40, default: '' },

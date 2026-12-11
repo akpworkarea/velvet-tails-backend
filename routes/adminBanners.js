@@ -33,7 +33,7 @@ const fail = (res, err, fallback) => {
 
 const apply = (doc, b) => {
   if (b.placement !== undefined) doc.placement = b.placement;
-  for (const f of ['eyebrow', 'title', 'subtitle', 'body', 'ctaLabel', 'ctaUrl', 'imageAlt']) if (b[f] !== undefined) doc[f] = String(b[f]).trim();
+  for (const f of ['eyebrow', 'title', 'titleAccent', 'subtitle', 'body', 'ctaLabel', 'ctaUrl', 'imageAlt']) if (b[f] !== undefined) doc[f] = String(b[f]).trim();
   if (b.sortOrder !== undefined) doc.sortOrder = Number(b.sortOrder) || 0;
   if (b.isActive !== undefined) doc.isActive = bool(b.isActive, doc.isActive);
   const s = date(b.startsAt, 'startsAt'); if (s !== undefined) doc.startsAt = s;

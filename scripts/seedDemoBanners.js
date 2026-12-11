@@ -60,25 +60,25 @@ const DEMO = [
   /* hero: 4:5 portrait inside the hanging tag card. Only the first is shown. */
   {
     placement: 'hero', art: 'hero-dog-collar',
-    eyebrow: 'VELVET COLLARS', title: 'Plush Collars, Made to Be Noticed', subtitle: 'Soft padding. Big personality.',
+    eyebrow: 'VELVET COLLARS', title: 'Plush Collars,', titleAccent: 'Made to Be Noticed', subtitle: 'Soft padding. Big personality.',
     body: 'Soft-padded collars in bold colours and prints, made for everyday adventures and every walk in between.',
     ctaLabel: 'Shop for Dogs', ctaUrl: '/dogs', imageAlt: 'Illustrated happy dog wearing a purple velvet collar with a gold paw tag'
   },
   {
     placement: 'hero', art: 'hero-cat-corner',
-    eyebrow: 'CAT CORNER', title: 'Little Luxuries for Curious Cats', subtitle: 'Collars, beds, toys and more',
+    eyebrow: 'CAT CORNER', title: 'Little Luxuries for', titleAccent: 'Curious Cats', subtitle: 'Collars, beds, toys and more',
     body: 'From cosy beds to charming accessories, thoughtfully chosen for the cats who run the house.',
     ctaLabel: 'Shop for Cats', ctaUrl: '/cats', imageAlt: 'Illustrated cat wearing a gold collar with a bell, with a ball of yarn'
   },
   {
     placement: 'hero', art: 'hero-gift-hamper',
-    eyebrow: 'GIFT SETS', title: 'Gifts as Lovable as They Are', subtitle: 'Curated sets, ready to give',
+    eyebrow: 'GIFT SETS', title: 'Gifts as Lovable', titleAccent: 'as They Are', subtitle: 'Curated sets, ready to give',
     body: 'Beautifully wrapped hampers for birthdays, gotcha days and every pet parent who deserves a treat.',
     ctaLabel: 'Shop Gift Sets', ctaUrl: '/collections/atelier-gift-sets', imageAlt: 'Illustrated purple gift box with a gold ribbon, surrounded by a bone, a ball and a paw print'
   },
   {
     placement: 'hero', art: 'hero-night-walk',
-    eyebrow: 'AFTER DARK', title: 'Night Walks, Made Magical', subtitle: 'Reflective gear with plush comfort',
+    eyebrow: 'AFTER DARK', title: 'Night Walks,', titleAccent: 'Made Magical', subtitle: 'Reflective gear with plush comfort',
     body: 'Collars, leashes and walking essentials designed to keep your best friend comfortable and easy to spot.',
     ctaLabel: 'Shop Walk Essentials', ctaUrl: '/shop?group=accessories', imageAlt: 'Illustrated moon, stars, a reflective collar and a gold leash on a deep purple night sky'
   },
