@@ -316,6 +316,7 @@ import trackRoutes from './routes/track.js';
 import accountRoutes from './routes/account.js';
 import adminCollectionRoutes from './routes/adminCollections.js';
 import adminBannerRoutes from './routes/adminBanners.js';
+import adminImportRoutes from './routes/adminImport.js';
 import { contactAdmin, waitlistAdmin } from './routes/adminSupport.js';
 import wishlistRoutes from './routes/wishlist.js';
 import { productReviewRoutes, myReviewRoutes } from './routes/reviews.js';
@@ -477,6 +478,7 @@ app.use('/api/admin/catalog', adminLimiter, authenticate, requireAdmin, adminCat
 app.use('/api/admin/reviews', adminLimiter, authenticate, requireAdmin, adminReviewRoutes);
 app.use('/api/admin/collections', adminLimiter, authenticate, requireAdmin, adminCollectionRoutes);
 app.use('/api/admin/banners', adminLimiter, authenticate, requireAdmin, adminBannerRoutes);
+app.use('/api/admin/import', adminLimiter, authenticate, requireAdmin, adminImportRoutes); // bulk product import (must come before /api/admin)
 app.use('/api/admin/contact', adminLimiter, authenticate, requireAdmin, contactAdmin);
 app.use('/api/admin/waitlist', adminLimiter, authenticate, requireAdmin, waitlistAdmin);
 app.use('/api/admin/products/:productId/variants', adminLimiter, authenticate, requireAdmin, adminVariantRoutes);
@@ -589,4 +591,4 @@ process.on('SIGTERM', gracefulShutdown);
 // Not code: also delete the ALLOW_AI_STUDIO env variable from your
 // .env / hosting dashboard (Render) once you remove blocks 1 and 2,
 // and revert the 2 marked spots in routes/auth.js (cookie flags).
-// ---------------------------------------------------------------------
+// ---------------------------------------------------------------------

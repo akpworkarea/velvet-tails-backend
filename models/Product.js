@@ -31,6 +31,8 @@ const VariantSchema = new mongoose.Schema({
 const ProductSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true, minlength: 3, maxlength: 200 },
   slug: { type: String, unique: true },
+  // The merchant's own stable code (e.g. "COL-001"). The bulk import uses it to recognise an existing product.
+  productCode: { type: String, trim: true, uppercase: true, maxlength: 30 },
   description: { type: String, required: true, trim: true, minlength: 10, maxlength: 2000 },
   price: {
     type: Number,
@@ -251,6 +253,7 @@ ProductSchema.index({ category: 1 });
 ProductSchema.index({ subcategory: 1 });
 ProductSchema.index({ price: 1 });
 ProductSchema.index({ 'variants.sku': 1 }, { unique: true, sparse: true });
+ProductSchema.index({ productCode: 1 }, { unique: true, sparse: true });
 ProductSchema.index({ colors: 1 });
 ProductSchema.index({ sizes: 1 });
 ProductSchema.index({ lifeStage: 1 });

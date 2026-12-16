@@ -922,6 +922,12 @@ router.patch('/orders/:id/status', async (req, res) => {
 
 
     order.status = newStatus;
+
+    if (newStatus === 'delivered') {
+  order.logistics = order.logistics || {};
+  order.logistics.deliveredAt = order.logistics.deliveredAt || new Date();
+}
+
     if (order.status === 'cancelled') {
 
       // give back stock + discount use (once only)
