@@ -1,0 +1,6 @@
+product_code,title,description,price,animal,category,subcategory,mrp,stock,image_1,image_2,image_3,image_4,image_5,short_description,brand_line,life_stage,material,color,size,tags,badges,is_featured,is_bestseller,is_active,length,breadth,height,weight,highlight_1,highlight_2,highlight_3,highlight_4,section_1_title,section_1_body,section_2_title,section_2_body,section_3_title,section_3_body,section_4_title,section_4_body,personalization_enabled,personalization_label,personalization_max_lines,personalization_max_chars,personalization_fee,personalization_required,personalization_instructions
+BIT-CSV-01,"Bulk Demo CSV Multi-line, ""quoted"" देसी","First line of description,
+second line after a newline,
+third line ""quoted"".",199,Demo CSV Pets,CSV Food,,,5,shared-ok.jpg,,,,,,,,,,,bulk-import-demo,,,,,,,,,,,,,,,,,,,,,,,,,,,
+BIT-CSV-02,Bulk Demo BIT-CSV-02,"CSV sample description, long enough.",abc,Demo CSV Pets,CSV Food,,,5,shared-ok.jpg,,,,,,,,,,,bulk-import-demo,,,,,,,,,,,,,,,,,,,,,,,,,,,
+BIT-CSV-03,Bulk Demo BIT-CSV-03,"CSV sample description, long enough.",199,Demo CSV Pets,CSV Food,,,5,shared-ok.jpg,,,,,,,,,,,bulk-import-demo,,,,,,,,,,,,,,,,,,,,,,,,,,,

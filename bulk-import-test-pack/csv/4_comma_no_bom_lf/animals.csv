@@ -1,0 +1,6 @@
+#,animal_name,description,image,display_order,is_active
+#Required?,REQUIRED,OPTIONAL,OPTIONAL,OPTIONAL,OPTIONAL
+#Rule,Name of the animal. 2 to 40 characters. Capital letters do not matter.,Short text for the shop. Up to 500 characters.,"Cover picture. A filename from your images ZIP, or a link (https://...). jpg, png or webp, up to 5MB.",Whole number. Lowest shows first. Leave blank to place it after the existing ones.,"TRUE = visible on the shop, FALSE = hidden. Blank means TRUE."
+#Example,Rabbit,Small pets that love to hop,rabbit.jpg,5,TRUE
+,Demo CSV Pets,"Line one, with a comma
+line two after a line break, and ""quotes""",,,

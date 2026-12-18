@@ -295,6 +295,7 @@ import morgan from 'morgan';
 import mongoose from 'mongoose';
 
 import connectDB from './config/database.js';
+import { markInterruptedImports } from './utils/bulkImport/recover.js'; // ADDED: marks imports cut off by a restart
 import { globalLimiter, authLimiter, adminLimiter, apiLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/auth.js';
 import productRoutes from './routes/products.js';
@@ -534,7 +535,8 @@ const PORT = process.env.PORT || 5000;
 
 // Connect to database and start server
 connectDB()
-  .then(() => {
+  .then(async () => {
+    await markInterruptedImports(); // ADDED: runs once at startup, before the server accepts requests
     server = app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
       console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
@@ -552,9 +554,16 @@ process.on('uncaughtException', (err) => {
   process.exit(1);
 });
 
-process.on('unhandledRejection', (err) => {
+process.on('unhandledRejection', (err, promise) => {
+  // cloudinary 1.x (via its "q" promise library) emits this event BY HAND every time Cloudinary refuses a file,
+  // even though the error was already returned to the caller (an admin gets a normal 400). It is a false alarm and
+  // must never stop the server. Rejections of NATIVE promises (real bugs in our own code) still shut down as before.
+  if (promise && !(promise instanceof Promise)) {
+    console.warn('Ignored a non-native unhandled rejection (library noise):', err && err.message);
+    return;
+  }
   console.error('UNHANDLED REJECTION! Shutting down...');
-  console.error(err.name, err.message);
+  console.error(err && err.stack ? err.stack : `${err && err.name} ${err && err.message}`);
   if (server) {
     server.close(() => {
       process.exit(1);

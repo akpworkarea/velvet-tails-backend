@@ -1,0 +1,5 @@
+#,product_code,color,size,color_hex,size_range,stock,variant_price,variant_mrp,variant_sku,is_active
+#Required?,REQUIRED,OPTIONAL,OPTIONAL,OPTIONAL,OPTIONAL,REQUIRED,OPTIONAL,OPTIONAL,OPTIONAL,OPTIONAL
+#Rule,The product this option belongs to. Must match a product_code on the Products tab.,Colour name. Up to 40 characters. Each option needs a colour and/or a size.,"Size label such as S, M, L. Up to 20 characters.",Optional colour code like #C0392B (6 hex digits after #).,"Optional note for the size, e.g. 12"" - 16"".","Units in stock for THIS option. Whole number, 0 or more.",Price of this option in rupees. Blank = same as the product price.,Original price of this option in rupees. Blank = same as the product.,Optional stock code. Must be unique across the whole shop. Blank = made automatically.,"TRUE = customers can choose it, FALSE = hidden. Blank means TRUE."
+#Example,COL-001,Red,M,#C0392B,"12"" - 16""",15,,,,TRUE
+,BIT-CSV-03,Red,M,,,4,,,,

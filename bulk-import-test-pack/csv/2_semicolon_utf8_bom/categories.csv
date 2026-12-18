@@ -1,0 +1,5 @@
+﻿#;animal;category_name;description;image;display_order;group;is_active
+#Required?;REQUIRED;REQUIRED;OPTIONAL;OPTIONAL;OPTIONAL;OPTIONAL;OPTIONAL
+#Rule;The animal this category belongs to. Must already exist, or be listed on the Animals tab.;Name of the category. 2 to 80 characters.;Short text for the shop. Up to 500 characters.;Cover picture. A filename from your images ZIP, or a link (https://...).;Whole number. Lowest shows first. Blank = after the existing ones.;"Optional key (letters, numbers, dashes) that lets the Shop All page combine same-type categories across animals, e.g. ""toys"".";TRUE = visible, FALSE = hidden. Blank means TRUE.
+#Example;Dog;Collars;Collars for every walk;collars.jpg;1;collars;TRUE
+;Demo CSV Pets;CSV Food;;;;;

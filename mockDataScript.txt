@@ -1,4 +1,4 @@
---******* seedDemoCatalog--for pet, category, product ,review ,collection mock data *******--
+1.) --******* seedDemoCatalog--for pet, category, product ,review ,collection mock data *******--
 
 check:- node scripts/seedDemoCatalog.js
 apply:- node scripts/seedDemoCatalog.js --apply  
@@ -6,16 +6,37 @@ to remove applied:- node scripts/seedDemoCatalog.js --clean --apply
 
 
 
---********** seedDemoBanners--for banners mock data *******-- 
+2.) --********** seedDemoBanners--for banners mock data *******-- 
 
 check:- node scripts/seedDemoBanners.js
 apply:- node scripts/seedDemoBanners.js --apply  
 to remove applied:- node scripts/seedDemoBanners.js --clean --apply
 
 
+3.) --********** cleanupBulkImportDemo  bulk import *******-- 
+
+node scripts/cleanupBulkImportDemo.js                 # dry run: only lists what it would delete
+node scripts/cleanupBulkImportDemo.js --apply         # really deletes
 
 
+Extra options:
+
+--keep-images leaves the pictures on Cloudinary.
+--keep-jobs keeps the import history.
+--any-db allows a database whose name doesn't contain dev, test, demo, staging or local.
+
+How it works:
+
+It finds every animal, category, subcategory and product that your import jobs recorded as created, for jobs of the pack files (01_…xlsx to 05_…xlsx). It also finds every product whose code starts with BIT-.
+It keeps anything that still holds products it did not create.
+With --apply it deletes products first, then subcategories, categories and animals. It then deletes those import jobs and the Cloudinary pictures.
+It puts back the one seeded category description that file 02 changes.
 
 
+4.) --********** verifyBulkImportPack.js  bulk import *******-- 
 
+node scripts/verifyBulkImportPack.js ./test-data/bulk-import-test-pack --file 01
+
+
+The --file value can be 01, 02, 03, 04 or 05; leave it out to run all of them. It never writes to the database.
 
