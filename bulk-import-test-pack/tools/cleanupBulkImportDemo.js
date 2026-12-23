@@ -6,7 +6,7 @@
  *
  * What it removes
  *   1. Every animal / category / subcategory / product that an import job RECORDED AS CREATED, for jobs whose
- *      workbook is one of the pack files (01_master_..., 02_update_..., 03_update_..., 04_image_links, 05_excel_quirks).
+ *      workbook is one of the pack files (01_master_..., 02_update_..., 03_update_..., 04_image_links, 05_excel_quirks, 06_codes_and_related_products).
  *   2. Every product whose productCode starts with "BIT-" (also covers jobs that were already deleted).
  *   3. The import jobs of those pack files.
  *   4. Their pictures on Cloudinary (failures are only reported).
@@ -24,11 +24,11 @@ import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import ImportJob from '../models/ImportJob.js';
 import { destroyCloudinary } from '../utils/bulkImport/images.js';
-import { CATEGORIES } from './lib/demoCatalogData.js';
+import { CATEGORIES, PRODUCTS, DEMO_TAG } from './lib/demoCatalogData.js';
 
 const args = new Set(process.argv.slice(2));
 const APPLY = args.has('--apply');
-const PACK_FILE = /^0[1-5]_.*\.xlsx$/i;
+const PACK_FILE = /^0[1-6]_.*\.xlsx$/i;
 const CODE_PREFIX = /^BIT-/;
 
 try { dns.setServers(['8.8.8.8', '1.1.1.1']); } catch { /* optional */ }
@@ -87,6 +87,18 @@ if (!APPLY) { console.log('\nDry run only. Add --apply to delete.'); await mongo
 
 /* ---- 4. delete: products, then subcategories, categories, animals ---- */
 const r1 = await Product.deleteMany({ _id: { $in: products.map((p) => p._id) } });
+// products that were linked to the deleted ones (file 06) lose those links, and file 06's one update to a SEEDED product
+// (DEMO-001: related_codes) is put back to the seeded list
+await Product.updateMany({ relatedProducts: { $in: products.map((p) => p._id) } }, { $pull: { relatedProducts: { $in: products.map((p) => p._id) } } });
+{
+  const first = PRODUCTS[0];
+  const seeded = await Product.findOne({ title: first.title, tags: DEMO_TAG }).select('_id').lean();
+  if (seeded && first.rel?.length) {
+    const byTitle = new Map((await Product.find({ tags: DEMO_TAG }).select('title').lean()).map((p) => [p.title, p._id]));
+    const want = first.rel.map((k) => byTitle.get(PRODUCTS.find((p) => p.key === k)?.title)).filter(Boolean);
+    await Product.updateOne({ _id: seeded._id }, { $set: { relatedProducts: want } });
+  }
+}
 const subs = delCats.filter((c) => c.parent); const tops = delCats.filter((c) => !c.parent);
 const r2 = await Category.deleteMany({ _id: { $in: subs.map((c) => c._id) } });
 const r3 = await Category.deleteMany({ _id: { $in: tops.map((c) => c._id) } });

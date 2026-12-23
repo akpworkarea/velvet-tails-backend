@@ -74,6 +74,8 @@ const reviewerRe = new RegExp(`@${REVIEWER_DOMAIN.replace(/\./g, '\\.')}$`);
 
 const catByKey = Object.fromEntries(CATEGORIES.map((c) => [c.slug, c]));
 const where = (p) => [PET_TYPES.find((x) => x.slug === p.pet)?.name, catByKey[p.category]?.name, p.sub ? catByKey[p.sub]?.name : null].filter(Boolean).join(' \u203A ');
+/** stable code for every demo product, in list order: DEMO-001, DEMO-002 ... (the test sheets use these) */
+const demoCode = (i) => `DEMO-${String(i + 1).padStart(3, '0')}`;
 const priceOf = (p, ctx) => (typeof p.price === 'function' ? p.price(ctx) : p.price);
 const activeVariants = (p) => (p.variants || []).filter((v) => v.active !== false);
 const totalStock = (p) => (p.variants?.length ? activeVariants(p).reduce((n, v) => n + v.stock, 0) : p.stock ?? PRODUCT_DEFAULTS.stock);
@@ -120,13 +122,13 @@ const writeScenarios = (ctx) => {
     }
   }
 
-  L.push('', '## Products', '', '| # | Product | Where | Price | Stock | Variants | Scenario | What to check |', '|---|---|---|---|---|---|---|---|');
+  L.push('', '## Products', '', 'The **Code** column is the product code (stable: DEMO-001, DEMO-002 ...). Use it in the bulk import sheets and to find the product in the admin.', '', '| # | Code | Product | Where | Price | Stock | Variants | Scenario | What to check |', '|---|---|---|---|---|---|---|---|---|');
   PRODUCTS.forEach((p, i) => {
     const price = priceOf(p, ctx);
     const vInfo = p.variants?.length ? `${p.variants.length}${p.variants.some((v) => v.active === false) ? ` (${p.variants.filter((v) => v.active === false).length} inactive)` : ''}` : '-';
     const was = p.was ? ` (was ${rupees(typeof p.was === 'function' ? p.was(ctx) : p.was)})` : '';
     const flags = [p.isActive === false ? 'INACTIVE' : '', p.age != null && p.age < 30 ? 'NEW' : ''].filter(Boolean).join(' ');
-    L.push(`| ${i + 1} | ${esc(p.title.length > 70 ? p.title.slice(0, 67) + '...' : p.title)} ${flags ? `**${flags}**` : ''} | ${esc(where(p))} | ${rupees(price)}${was} | ${totalStock(p)} | ${vInfo} | ${esc(p.scn)} | ${esc(p.chk)} |`);
+    L.push(`| ${i + 1} | ${demoCode(i)} | ${esc(p.title.length > 70 ? p.title.slice(0, 67) + '...' : p.title)} ${flags ? `**${flags}**` : ''} | ${esc(where(p))} | ${rupees(price)}${was} | ${totalStock(p)} | ${vInfo} | ${esc(p.scn)} | ${esc(p.chk)} |`);
   });
 
   L.push('', '## Reviews', '', 'Only **approved** reviews count towards the rating shown on the product.', '', '| Product | Ratings given | Approved | Average | Notes |', '|---|---|---|---|---|');
@@ -363,7 +365,12 @@ try {
     const productId = {};
     for (const p of PRODUCTS) {
       const found = await Product.findOne({ title: p.title, tags: DEMO_TAG }).select('_id').lean();
-      if (found) { productId[p.key] = found._id; made.skipped++; continue; }
+      if (found) {
+        productId[p.key] = found._id; made.skipped++;
+        // products seeded before codes existed: give them their demo code (a product that already has a code keeps it)
+        if (APPLY) await Product.collection.updateOne({ _id: found._id, $or: [{ productCode: { $exists: false } }, { productCode: null }, { productCode: '' }] }, { $set: { productCode: demoCode(PRODUCTS.indexOf(p)) } });
+        continue;
+      }
       made.products++;
       say(`+ product [${where(p)}] "${p.title.length > 60 ? p.title.slice(0, 57) + '...' : p.title}"  (${p.variants?.length ? p.variants.length + ' variants, ' : ''}${imagePlan(p).length} image${imagePlan(p).length > 1 ? 's' : ''}, stock ${totalStock(p)})`);
       if (!APPLY) continue;
@@ -374,7 +381,7 @@ try {
       const doc = {
         title: p.title, description: p.desc, price: priceOf(p, ctx), originalPrice: p.was ? (typeof p.was === 'function' ? p.was(ctx) : p.was) : 0,
         images, petType: petId[p.pet], category: catId[p.category], subcategory: p.sub ? catId[p.sub] : null,
-        tags: [...(p.tags || []), DEMO_TAG], inventory: p.stock ?? PRODUCT_DEFAULTS.stock, isActive: p.isActive !== false,
+        productCode: demoCode(PRODUCTS.indexOf(p)), tags: [...(p.tags || []), DEMO_TAG], inventory: p.stock ?? PRODUCT_DEFAULTS.stock, isActive: p.isActive !== false,
         isFeatured: !!p.feat, isBestseller: !!p.best, badges: p.badges || [], shortDescription: p.short || '', brandLine: p.brand || '',
         highlights: p.hi || [], sections: (p.secs || []).map(([title, body]) => ({ key: slug(title), title, body })),
         lifeStage: p.life || '', material: p.mat || '', soldCount: p.sold || 0,

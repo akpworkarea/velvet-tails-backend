@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import PetType from '../models/PetType.js';
 import Category from '../models/Category.js';
 import ImportJob from '../models/ImportJob.js';
+import Product from '../models/Product.js';
 import { clearCache } from '../utils/cache.js';
 import { SHEET_KEYS, SHEETS, MAX_ROWS } from '../utils/bulkImport/columns.js';
 import { buildWorkbook, buildCsvZip } from '../utils/bulkImport/template.js';
@@ -167,13 +168,22 @@ const startImport = async (jobId, { approve = [], exclude = [] } = {}) => {
 
 const importRunning = async () => ImportJob.exists({ status: 'importing', heartbeatAt: { $gt: new Date(Date.now() - STALE_MS) } });
 
+/** what the template shows: the catalog tree and every product (active and inactive) */
+const loadCatalog = async () => {
+  const [animals, categories, products] = await Promise.all([
+    PetType.find().lean(),
+    Category.find().lean(),
+    Product.find({ category: { $type: 'objectId' } }).select('productCode title petType category subcategory isActive price variants').lean()
+  ]);
+  return { animals, categories, products };
+};
+
 /* ------------------------------------------------------------------ */
 /*  routes                                                             */
 /* ------------------------------------------------------------------ */
 router.get('/template', async (req, res) => {
   try {
-    const [animals, categories] = await Promise.all([PetType.find().lean(), Category.find().lean()]);
-    const catalog = { animals, categories };
+    const catalog = await loadCatalog();
     if (String(req.query.format || 'xlsx').toLowerCase() === 'csv') {
       res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="bulk-import-csv-templates.zip"' });
       return res.send(buildCsvZip(catalog));
@@ -602,12 +612,12 @@ router.get('/jobs/:id/corrected-file', async (req, res) => {
     const job = await ImportJob.findById(req.params.id).lean();
     if (!job) return bad(res, 404, 'Import not found');
     if (!job.rawSheets) return bad(res, 409, 'The rows of this import are no longer available.');
-    const [animals, categories] = await Promise.all([PetType.find().lean(), Category.find().lean()]);
+    const catalog = await loadCatalog();
     if (job.format === 'csv') {
       res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="corrected-csv-files.zip"' });
-      return res.send(buildCsvZip({ animals, categories }, job.rawSheets));
+      return res.send(buildCsvZip(catalog, job.rawSheets));
     }
-    const buf = Buffer.from(await buildWorkbook({ animals, categories }, job.rawSheets));
+    const buf = Buffer.from(await buildWorkbook(catalog, job.rawSheets));
     res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="corrected-bulk-import.xlsx"' });
     return res.send(buf);
   } catch (err) {

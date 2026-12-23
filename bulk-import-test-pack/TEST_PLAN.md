@@ -11,6 +11,7 @@ Everything in this pack was **run against your own backend code** (`services.zip
 | `excel/03_update_existing_modeC.xlsx` | Same idea in the automatic Mode C (no review). Run **after** 01. |
 | `excel/04_image_links.xlsx` | Photos given as `https://` links (needs the server to reach the internet). |
 | `excel/05_excel_quirks.xlsx` | Formulas, hyperlinks, real booleans, currency formats, hidden characters. |
+| `excel/06_codes_and_related_products.xlsx` | **New.** `related_codes`, the reserved `VT-` prefix, a new animal + category ("Demo Monkeys"), and updating a seeded product by its code. Needs the freshly seeded demo data. Has its own Test Plan tab. |
 | `images/images.zip` | **Required for every file above.** `image_1` is mandatory, so without the ZIP every product errors. 70 pictures plus deliberate traps (6 MB file, duplicate names in two folders, a corrupt "jpg", macOS junk). |
 | `csv/` | The same data as CSV in 6 formats (comma+BOM, semicolon, tab, LF/no BOM, bare header, UTF-16). |
 | `broken_files/` | 15 files that are wrong on purpose (not an Excel file, missing column, 501 rows, corrupt ZIP, ...). |
@@ -152,7 +153,7 @@ All verified against the real router: bad id -> 400, commit twice -> 409, mode X
 - [x] error products not created (ER-001..052, VE blocked)
 - [x] BIT-VE-006 (control) created
 - [x] BIT-ER-005 duplicate-code row did not overwrite BIT-OK-002
-- [x] seeded products untouched (52 originals, no code)
+- [x] seeded products untouched (52 originals, each with its DEMO-nnn code)
 - [x] every created product has a slug and images with url
 - [x] re-check: created things now show as "exists"
 - [x] Dog animal now created
@@ -278,7 +279,7 @@ All verified against the real router: bad id -> 400, commit twice -> 409, mode X
 | PR-WN-003 | Products | 35 | Extra photos (image_2, image_3) problems are only WARNINGS: the product is created with 1 photo. | WARNING (still imports) - image_2: "was not found"; image_3: "must be a jpg" | #1 (approve nothing): Created |
 | PR-WN-004 | Products | 36 | personalization_* filled but personalization_enabled is blank: warning, engraving is NOT created. | WARNING (still imports) - personalization_enabled: "ignored" | #1 (approve nothing): Created |
 | PR-WN-005 | Products | 37 | Product has variant rows (VA-017) AND fills stock + color + size: both are ignored, two warnings. | WARNING (still imports) - stock: "ignored"; color: "ignored" | #1 (approve nothing): Created |
-| PR-CF-001 | Products | 38 | Same title as a product already in your DB (seeded "Velvet Plush Collar", made by hand, no code) in the same category: POSSIBLE_DUPLICATE, created only if approved. | NEEDS CONFIRMATION - title: "made by hand" | #1 (approve nothing): Skipped: Not confirmed by the admin / #2 (approve all): Created |
+| PR-CF-001 | Products | 38 | Same title as a product already in your DB (seeded "Velvet Plush Collar", code DEMO-001, not part of this file) in the same category: POSSIBLE_DUPLICATE, created only if approved. | NEEDS CONFIRMATION - title: "made by hand" | #1 (approve nothing): Skipped: Not confirmed by the admin / #2 (approve all): Created |
 | PR-CF-002 | Products | 39 | Same title in other capitals, other subcategory level: still a duplicate (the check is per top category, ignoring capitals). Gets TWO confirm notes (the DB product and PR-CF-001 of this file). | NEEDS CONFIRMATION - title: "Possible duplicate" | #1 (approve nothing): Skipped: Not confirmed by the admin / #2 (approve all): Created |
 | PR-CF-003 | Products | 40 | First of two rows with the same title: this one is fine. | READY (will be created) | #1 (approve nothing): Created |
 | PR-CF-004 | Products | 41 | Second row with the SAME title in the SAME category but another code: possible duplicate inside the file. | NEEDS CONFIRMATION - title: "another row in this file" | #1 (approve nothing): Skipped: Not confirmed by the admin / #2 (approve all): Created |

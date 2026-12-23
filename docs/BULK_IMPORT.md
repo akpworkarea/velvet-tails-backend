@@ -21,7 +21,9 @@ Changed: `models/Product.js` (+ `productCode`), `server.js` (import + mount), `p
 | Excel tab | CSV file | Purpose | Read on upload |
 |---|---|---|---|
 | Guide | guide.csv | All rules, limits, examples | no |
-| Existing catalog | existing_catalog.csv | What exists now | no |
+| Existing catalog | existing_catalog.csv | Animals, categories and subcategories that exist now | no |
+| Existing products | existing_products.csv | Every product (active and inactive) with its product_code | no |
+| Existing variants | existing_variants.csv | Every colour / size option with exact spelling, SKU, stock, price | no |
 | Animals | animals.csv | NEW animals | yes |
 | Categories | categories.csv | NEW categories | yes |
 | Subcategories | subcategories.csv | NEW subcategories | yes |
@@ -139,3 +141,11 @@ The draft keeps the admin's raw cells (`rawSheets`). Every change below re-runs 
 * Excel dropdowns for category and subcategory list all names (they are not filtered by the chosen animal). The checker is the real authority. Pasting values bypasses Excel's in-cell checks.
 * The Excel file was verified structurally (validations, formulas, notes), opened in LibreOffice and read back by the parser. Please also open it once in Microsoft Excel.
 * Photos for products on update are replaced as a whole set; individual photo edits stay in the dashboard.
+
+
+## Product codes and related products (added)
+
+* Every product has a **product code**. Products made in the admin get one automatically (`VT-0001`, ...) unless the admin types their own; products from a bulk file use the `product_code` column. A code is set once and never changes. New products cannot use a code starting with `VT-` (reserved for automatic ones), but an existing `VT-` code can be used to point at that product.
+* Run `node scripts/backfillProductCodes.js --apply` once to give codes to products created before this feature (dry run without `--apply`).
+* **`related_codes`** (Products tab): product codes separated with `|`, up to 12. A code may belong to an existing product or to another row of the same file. A code that exists nowhere is an error. A blank cell changes nothing. In modes B and C a changed list is shown as before -> after.
+* Excel template: the category dropdown shows only the chosen animal's categories, and the subcategory dropdown only the chosen animal + category. Wrong values are blocked, and a cell that stops matching turns red. CSV files have no dropdowns.

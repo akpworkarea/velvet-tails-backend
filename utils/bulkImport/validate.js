@@ -2,6 +2,7 @@ import {
   slugKey, suggest, similarTo, parseBool, parseWhole, parseMoney, parseDecimal, splitList,
   isUrl, extOf, baseName, ALLOWED_IMAGE_EXT, MAX_IMAGE_BYTES
 } from './text.js';
+import { AUTO_PREFIX } from '../productCode.js';
 
 /**
  * Builds the import PLAN from the parsed sheets. Nothing is written anywhere here.
@@ -21,6 +22,7 @@ import {
 
 const T = (v) => String(v ?? '').trim();
 const PRODUCT_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{0,29}$/;
+const MAX_RELATED = 12;
 const SKU_RE = /^[A-Z0-9][A-Z0-9_-]*$/;
 const GROUP_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -416,6 +418,8 @@ export function validate({ sheets, snapshot, images = { hasZip: false, index: ne
   const productCodes = new Map();         // CODE -> product item
   const fileTitles = new Map();           // scope|catKey|title -> code
   const productRows = sheets.products?.rows || [];
+  const codesInFile = new Set(productRows.map((r) => T(r.cells.product_code).toUpperCase()).filter(Boolean));
+  const relatedCodeById = snapshot.relatedCodeById || new Map();
   for (const { row, cells } of productRows) {
     const code = T(cells.product_code).toUpperCase();
     const item = mk('products', row, 'product', code || '(no code)');
@@ -426,6 +430,7 @@ export function validate({ sheets, snapshot, images = { hasZip: false, index: ne
     else productCodes.set(code, item);
 
     const ex = code && !dup ? snapshot.productsByCode.get(code) : null;
+    if (!ex && !dup && code.startsWith(AUTO_PREFIX)) err(item, 'product_code', `No product has the code "${code}". Codes starting with ${AUTO_PREFIX} are generated automatically, so use your own code for a new product.`);
     if (ex) { item.existingId = String(ex._id); item.action = allowUpdates ? 'update' : 'exists'; }
     const isUpdate = item.action === 'update';
     const vars = variantsByCode.get(code) || [];
@@ -557,6 +562,15 @@ export function validate({ sheets, snapshot, images = { hasZip: false, index: ne
       warn(item, 'personalization_enabled', 'personalization_* cells are ignored because personalization_enabled is not TRUE');
     }
 
+    /* related products, by code */
+    const relatedCodes = [...new Set(splitList(cells.related_codes).map((x) => x.toUpperCase()))].filter((x) => x !== code);
+    if (splitList(cells.related_codes).some((x) => x.toUpperCase() === code)) warn(item, 'related_codes', 'A product cannot be related to itself, so its own code is ignored');
+    if (relatedCodes.length > MAX_RELATED) err(item, 'related_codes', `${relatedCodes.length} related products is too many (maximum ${MAX_RELATED})`);
+    const unknownCodes = relatedCodes.filter((x) => !snapshot.productsByCode.has(x) && !codesInFile.has(x));
+    for (const u of unknownCodes) {
+      err(item, 'related_codes', `No product has the code "${u}". Copy codes from the "Existing products" tab, or add that product to the Products tab.`, suggest(u, [...snapshot.productsByCode.keys(), ...codesInFile]), 'NOT_FOUND');
+    }
+
     /* possible duplicate title (new products only) */
     if (!isUpdate && title && tax) {
       const lower = title.toLowerCase();
@@ -571,13 +585,17 @@ export function validate({ sheets, snapshot, images = { hasZip: false, index: ne
       code, title, description, pricePaise: price, mrpPaise: mrp, stock, tax, images: refs,
       shortDescription, brandLine, lifeStage, material, color, size, tags, badges,
       isFeatured, isBestseller, isActive, dims, highlights, sections, personalization: pzFilled,
-      hasVariantRows, replaceImages: refs.length > 0, taxLabel: item.data.taxLabel
+      hasVariantRows, replaceImages: refs.length > 0, taxLabel: item.data.taxLabel, relatedCodes
     };
 
     /* ---- updates: compute what would change ---- */
     if (isUpdate) {
       item.label = `${code} - ${title || ex.title}`;
       if (title) diff(item, 'title', 'Title', ex.title, title);
+      if (relatedCodes.length) {
+        const before = (ex.relatedProducts || []).map((r) => relatedCodeById.get(String(r)) || '(no code)');
+        diff(item, 'relatedProducts', 'Related products', before, relatedCodes, (x) => x.join(', ') || '-');
+      }
       if (description) diff(item, 'description', 'Description', ex.description, description);
       if (price !== null) diff(item, 'price', 'Price', ex.price, price, rupees);
       if (mrp !== null) diff(item, 'originalPrice', 'MRP', ex.originalPrice || 0, mrp, rupees);

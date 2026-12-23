@@ -132,7 +132,7 @@ export default async function (S) {
   r = await A('PUT', `/api/admin/banners/${heroId}`, { title: 'Winter Edit 2' });
   ok('update banner', r.status === 200 && r.json.banner.title === 'Winter Edit 2');
   ok('reorder + delete banner', (await A('POST', '/api/admin/banners/reorder', { items: [{ id: carouselId, sortOrder: 3 }] })).status === 200 && (await A('DELETE', `/api/admin/banners/${heroId}`)).status === 200 && (await A('DELETE', `/api/admin/banners/${heroId}`)).status === 404);
-  ok('deleted hero falls back to the seeded one', (await api('GET', '/api/content/home')).json.hero?.title === 'Everything They Love. Everything They Need.');
+  ok('deleted hero falls back to the seeded one', (await api('GET', '/api/content/home')).json.hero?.title === 'Everything They Love.');
 
   /* ===================================================================== */
   section('SEARCH');

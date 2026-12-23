@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import slugify from 'slugify';
 import PetType from './PetType.js';
 import Category from './Category.js';
+import { nextProductCode } from '../utils/productCode.js';
 
 const NEW_ARRIVAL_DAYS = 30;
 
@@ -31,7 +32,8 @@ const VariantSchema = new mongoose.Schema({
 const ProductSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true, minlength: 3, maxlength: 200 },
   slug: { type: String, unique: true },
-  // The merchant's own stable code (e.g. "COL-001"). The bulk import uses it to recognise an existing product.
+  // Stable human-friendly code ("COL-001" or automatic "VT-0001"). Shown in the admin; the bulk import uses it to
+  // recognise an existing product. Set at creation and never changed.
   productCode: { type: String, trim: true, uppercase: true, maxlength: 30 },
   description: { type: String, required: true, trim: true, minlength: 10, maxlength: 2000 },
   price: {
@@ -161,6 +163,8 @@ ProductSchema.pre('save', async function (next) {
       const baseSlug = slugify(this.title, { lower: true, strict: true });
       this.slug = `${baseSlug}-${this._id.toString().slice(-6)}`;
     }
+    // every new product gets a code (typed by the admin / the file, or generated)
+    if (this.isNew && !this.productCode) this.productCode = await nextProductCode();
     // Variants: unique options + SKUs, auto SKU, and keep inventory/colors/sizes in step
     if (this.variants?.length) {
       const seenCombo = new Set();

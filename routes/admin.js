@@ -17,6 +17,11 @@ import { clearCache } from '../utils/cache.js';
 import { parseContentFields } from '../utils/productContent.js';
 import { OrderError } from '../utils/errors.js';
 import Settings from '../models/Settings.js';
+import Collection from '../models/Collection.js';
+import { normalizeCode, typedCodeError } from '../utils/productCode.js';
+import { formatProductDetail } from '../utils/productFormat.js';
+import { getSettingsCached } from '../utils/settingsCache.js';
+import { POP, MIGRATED } from '../utils/productQuery.js';
 
 
 // Admin API expects price in RUPEES (decimal)
@@ -41,6 +46,99 @@ const parseTags = (value) => {
 };
 const toBool = (v) => v === true || v === 'true' || v === '1' || v === 1;
 
+/** Small product card used by the admin list and the product picker (active AND inactive). */
+const summary = (p) => {
+  const variants = (p.variants || []).filter((v) => v.isActive !== false);
+  return {
+    _id: p._id,
+    productCode: p.productCode || '',
+    title: p.title,
+    isActive: p.isActive !== false,
+    image: p.images?.[0]?.url || null,
+    price: p.price,
+    priceFrom: variants.some((v) => (v.price ?? p.price) < p.price) ? Math.min(...variants.map((v) => v.price ?? p.price)) : null,
+    inventory: p.inventory,
+    lowStock: p.inventory > 0 && p.inventory <= 5,
+    variantCount: variants.length,
+    isFeatured: !!p.isFeatured,
+    isBestseller: !!p.isBestseller,
+    petType: p.petType?.name ? { name: p.petType.name } : null,
+    category: p.category?.name ? { name: p.category.name } : null,
+    subcategory: p.subcategory?.name ? { name: p.subcategory.name } : null
+  };
+};
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * GET /api/admin/products?status=all|active|inactive&q=&page=&limit=
+ * q matches part of the title or product code. ?ids=a,b,c returns exactly those products (for the picker).
+ */
+router.get('/products', async (req, res) => {
+  try {
+    if (req.query.ids !== undefined) {
+      const ids = String(req.query.ids).split(',').filter((i) => /^[0-9a-fA-F]{24}$/.test(i)).slice(0, 200);
+      const found = ids.length ? await Product.find({ _id: { $in: ids }, ...MIGRATED }).populate(POP).lean() : [];
+      return res.json({ items: found.map(summary) });
+    }
+
+    const status = ['active', 'inactive'].includes(req.query.status) ? req.query.status : 'all';
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const q = String(req.query.q || '').trim().slice(0, 100);
+
+    const search = { ...MIGRATED };
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      search.$or = [{ title: rx }, { productCode: rx }];
+    }
+    const byStatus = { all: {}, active: { isActive: { $ne: false } }, inactive: { isActive: false } };
+    const filter = { ...search, ...byStatus[status] };
+
+    const [docs, total, all, inactive] = await Promise.all([
+      Product.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).populate(POP).lean(),
+      Product.countDocuments(filter),
+      Product.countDocuments(search),
+      Product.countDocuments({ ...search, isActive: false })
+    ]);
+    res.json({
+      items: docs.map(summary),
+      total,
+      page,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      counts: { all, active: all - inactive, inactive }
+    });
+  } catch (err) {
+    console.error('Admin list products error:', err);
+    res.status(500).json({ error: 'Failed to fetch products' });
+  }
+});
+
+/** GET /api/admin/products/:id : everything the edit form needs, for active AND inactive products */
+router.get('/products/:id', async (req, res) => {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid product ID format' });
+    const p = await Product.findOne({ _id: req.params.id, ...MIGRATED }).populate(POP).lean();
+    if (!p) return res.status(404).json({ error: 'Product not found' });
+
+    // keep the saved order; ids of products that no longer exist are dropped
+    const wanted = (p.relatedProducts || []).map(String);
+    const related = wanted.length ? await Product.find({ _id: { $in: wanted } }).populate(POP).lean() : [];
+    const byId = new Map(related.map((r) => [String(r._id), r]));
+
+    const settings = await getSettingsCached();
+    res.json({
+      product: {
+        ...formatProductDetail(p, settings),
+        relatedProducts: wanted.map((i) => byId.get(i)).filter(Boolean).map(summary)
+      }
+    });
+  } catch (err) {
+    console.error('Admin get product error:', err);
+    res.status(500).json({ error: 'Failed to fetch product' });
+  }
+});
+
 /**
  * Products CRUD for admin
  */
@@ -61,6 +159,16 @@ router.post('/products', upload.array('images', 5), async (req, res) => {
     if (price == null || price === '' || Number(price) < 0 || Number.isNaN(Number(price))) {
       return res.status(400).json({ error: 'Price is required and must be non-negative' });
     }
+    // optional code typed by the admin; left blank, the model generates one
+    const productCode = normalizeCode(req.body.productCode);
+    if (productCode) {
+      const codeError = typedCodeError(productCode)
+        || ((await Product.exists({ productCode })) ? `Product code ${productCode} is already used` : null);
+      if (codeError) {
+        for (const f of req.files || []) await cloudinary.uploader.destroy(f.filename).catch(() => {});
+        return res.status(/already used/.test(codeError) ? 409 : 400).json({ error: codeError });
+      }
+    }
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ error: 'At least one image is required' });
     }
@@ -80,6 +188,7 @@ router.post('/products', upload.array('images', 5), async (req, res) => {
       tags: parseTags(tags),
       inventory: Number(inventory) || 0
     };
+    if (productCode) productData.productCode = productCode;
 
     if (originalPrice != null && originalPrice !== '') productData.originalPrice = Math.round(Number(originalPrice) * 100);
     if (lifeStage !== undefined) productData.lifeStage = lifeStage;
@@ -110,6 +219,7 @@ router.post('/products', upload.array('images', 5), async (req, res) => {
       return res.status(400).json({ error: `Validation failed: ${messages.join(', ')}` });
     }
     if (err.code === 11000) {
+      if (err.keyPattern?.productCode) return res.status(409).json({ error: 'That product code is already used' });
       return res.status(400).json({ error: 'Product with similar name already exists' });
     }
     res.status(500).json({ error: 'Failed to create product. Please try again.' });
@@ -155,6 +265,12 @@ router.put(
       if (product.variants.length && updates.inventory !== undefined) {
         return res.status(400).json({ error: 'This product has variants: change stock per variant (POST /api/admin/inventory with variantId, or the variants endpoints)' });
       }
+      // the code is permanent: sending the same value is harmless, anything else is refused
+      if (updates.productCode !== undefined && normalizeCode(updates.productCode) !== (product.productCode || '')) {
+        for (const f of req.files || []) await cloudinary.uploader.destroy(f.filename).catch(() => {});
+        return res.status(400).json({ error: "The product code can't be changed after the product is created" });
+      }
+
       Object.assign(product, parseContentFields(req.body, { selfId: product._id }));
 
       if (updates.price != null) {
@@ -303,7 +419,15 @@ router.delete('/products/:id', async (req, res) => {
 
     // Delete the product
     await Product.findByIdAndDelete(id);
+
+    // nothing may keep pointing at it (a manual collection holding a missing id could not be saved again)
+    await Promise.all([
+      Collection.updateMany({ productIds: product._id }, { $pull: { productIds: product._id } }),
+      Product.updateMany({ relatedProducts: product._id }, { $pull: { relatedProducts: product._id } })
+    ]);
     clearCache('products:');
+    clearCache('collections:');
+    clearCache('content:');
 
     res.json({ message: 'Product deleted successfully', productId: id });
   } catch (err) {

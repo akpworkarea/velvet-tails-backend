@@ -4,9 +4,9 @@ import { SHEETS, SHEET_KEYS, MAX_ROWS, requiredLabel, limitText } from './column
 
 /**
  * Builds the downloadable templates.
- *   Excel (recommended): Guide, Existing catalog, Animals, Categories, Subcategories, Products, Variants
+ *   Excel (recommended): Guide, Existing catalog, Existing products, Existing variants, Animals, Categories, Subcategories, Products, Variants
  *   CSV: a ZIP with animals.csv, categories.csv, subcategories.csv, products.csv, variants.csv (to fill and upload)
- *        plus guide.csv and existing_catalog.csv (read-only, never uploaded)
+ *        plus guide.csv, existing_catalog.csv, existing_products.csv and existing_variants.csv (read-only, never uploaded)
  *
  * Every fill-in tab has the column names in row 1 and three help lines under it
  * (required?, rule, example). Help lines start with "#" in the first column and are ignored on upload.
@@ -42,6 +42,8 @@ export const guideLines = () => {
   h('3. THE TABS');
   kv('Guide', 'This page. Ignored on upload.');
   kv('Existing catalog', 'Read-only list of the animals, categories and subcategories that exist right now. Ignored on upload.');
+  kv('Existing products', 'Read-only list of every product in the shop (active and inactive) with its product_code. Copy a code to update that product, add an option to it, or link it in related_codes. Ignored on upload.');
+  kv('Existing variants', 'Read-only list of every colour / size option with its exact spelling, SKU, stock and price. Ignored on upload.');
   kv('Animals', 'NEW animals only. One row per animal.');
   kv('Categories', 'NEW categories only. Each row says which animal it belongs to.');
   kv('Subcategories', 'NEW subcategories only. Each row says its animal and its category.');
@@ -55,7 +57,9 @@ export const guideLines = () => {
   kv('Prices', 'In RUPEES, digits only: 899 or 899.50. No ₹ sign, no commas, no letters.');
   kv('Yes / no cells', 'Type TRUE or FALSE.');
   kv('Lists', 'Tags and badges are separated with | (vertical bar), like leather|handmade|collar.');
-  kv('No gaps', 'Do not leave empty rows between entries on Animals, Categories, Subcategories and Products. The dropdown lists stop at the first gap.');
+  kv('No gaps', 'Keep your rows together from row 5 down, so the file stays easy to check.');
+  kv('Dropdowns (Excel file)', 'Choose the animal first, then the category, then the subcategory: each list shows only what belongs to the one before. A name that is not in the list is blocked. A new name appears in the lists after you type it on its own tab (a new animal also needs at least one category on the Categories tab).');
+  kv('Red cells (Excel file)', 'A red cell no longer matches, for example after you change the animal or paste a value. Choose it again.');
   kv('Size of one upload', `Up to ${MAX_ROWS} rows per tab.`);
 
   h('5. HOW NAMES ARE CHECKED');
@@ -79,7 +83,7 @@ export const guideLines = () => {
   kv('Blank cells', 'In B and C a blank cell NEVER erases anything: the current value stays.');
   kv('Photos on update', 'If you fill image_1 (and others) for an existing product, ALL its photos are replaced. If the image cells are blank the photos stay.');
   kv('Stock on update', 'Stock of existing products and options is only changed if "Also update stock" is ticked on the upload page. New products and new options always get the stock from the file.');
-  kv('Never deleted', 'The import never deletes anything. A product made by hand (it has no product_code) is never touched.');
+  kv('Never deleted', 'The import never deletes anything. A product is only changed when its product_code is in your file.');
 
   h('8. VARIANTS (colour / size options)');
   kv('Product without options', 'Only on the Products tab. Type its stock there.');
@@ -98,6 +102,8 @@ export const guideLines = () => {
   kv('Category not found', 'Check the spelling against the "Existing catalog" tab, or add it on the Categories tab.');
   kv('Photo not found', 'The name in image_1 must match a file in the ZIP exactly (capitals do not matter). Check the extension.');
   kv('Product code repeated', 'Each product needs its own product_code.');
+  kv('Code starting with VT-', 'VT- codes are made automatically. Use them only to point at an existing product. Give a new product your own code.');
+  kv('Related code not found', 'Copy it from the "Existing products" tab, or add that product to the Products tab.');
   kv('Option not linked', 'The product_code on the Variants tab must also be on the Products tab.');
 
   h('11. EVERY COLUMN AND ITS LIMITS');
@@ -132,6 +138,45 @@ export const existingCatalogRows = ({ animals = [], categories = [] } = {}) => {
 };
 
 /* ------------------------------------------------------------------ */
+/*  "Existing products" / "Existing variants" rows (read-only)         */
+/* ------------------------------------------------------------------ */
+const byCode = (a, b) => String(a.productCode || '').localeCompare(String(b.productCode || ''), 'en', { numeric: true });
+const rupeeValue = (paise) => (paise === null || paise === undefined ? '' : paise / 100);
+
+export const existingProductRows = ({ animals = [], categories = [], products = [] } = {}) => {
+  const animal = new Map(animals.map((a) => [String(a._id), a.name]));
+  const cat = new Map(categories.map((c) => [String(c._id), c.name]));
+  return [
+    ['product_code', 'title', 'animal', 'category', 'subcategory', 'status'],
+    ...[...products].sort(byCode).map((p) => [
+      p.productCode || '', p.title, animal.get(String(p.petType)) || '', cat.get(String(p.category)) || '',
+      p.subcategory ? cat.get(String(p.subcategory)) || '' : '', p.isActive === false ? 'inactive' : 'active'
+    ])
+  ];
+};
+
+export const existingVariantRows = ({ products = [] } = {}) => [
+  ['product_code', 'title', 'color', 'size', 'sku', 'stock', 'price', 'status'],
+  ...[...products].sort(byCode).flatMap((p) => (p.variants || []).map((v) => [
+    p.productCode || '', p.title, v.color?.name || '', v.size?.label || '', v.sku || '', v.inventory ?? 0,
+    rupeeValue(v.price ?? p.price), p.isActive === false || v.isActive === false ? 'inactive' : 'active'
+  ]))
+];
+
+const addReference = (wb, name, rows, widths, note) => {
+  const ws = wb.addWorksheet(name, { properties: { tabColor: { argb: 'FF6B7280' } } });
+  ws.columns = widths.map((width) => ({ width }));
+  rows.forEach((r, i) => {
+    const row = ws.addRow(r);
+    if (i === 0) { row.font = { bold: true, color: { argb: 'FFFFFFFF' } }; row.eachCell((c) => { c.fill = fill('FF1F2937'); }); }
+  });
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  const at = ws.getCell(1, widths.length + 2);
+  at.value = note;
+  at.font = { italic: true, color: { argb: 'FF6B7280' } };
+};
+
+/* ------------------------------------------------------------------ */
 /*  Excel                                                             */
 /* ------------------------------------------------------------------ */
 const colLetter = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - m) / 26); } return s; };
@@ -151,11 +196,13 @@ const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } }
 const NUMERIC_KINDS = new Set(['int', 'money', 'decimal']);
 const asCell = (kind, v) => (NUMERIC_KINDS.has(kind) && /^-?\d+(\.\d+)?$/.test(String(v)) ? Number(v) : String(v ?? ''));
 
-/** data (optional) = { products: [{ row, cells }], ... } -> rows are written from row 5 down, in row order */
-export async function buildWorkbook(catalog = {}, data = null) {
+/** data (optional) = { products: [{ row, cells }], ... } -> rows are written from row 5 down, in row order.
+ *  decorate (optional) = async (workbook) => void, called just before the file is written. */
+export async function buildWorkbook(catalog = {}, data = null, decorate = null) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Bulk import template';
   wb.created = new Date();
+  wb.calcProperties = { fullCalcOnLoad: true }; // the hidden dropdown helpers are formulas: always calculate them when the file opens
 
   /* ---- Guide ---- */
   const guide = wb.addWorksheet('Guide', { properties: { tabColor: { argb: 'FF2563EB' } } });
@@ -189,25 +236,78 @@ export async function buildWorkbook(catalog = {}, data = null) {
   exWs.getCell('G1').value = 'Read-only list of what exists now. This tab is ignored when you upload.';
   exWs.getCell('G1').font = { italic: true, color: { argb: 'FF6B7280' } };
 
-  /* ---- Lists (hidden): existing names first, then names typed on the tabs of this same file ---- */
+  addReference(wb, 'Existing products', existingProductRows(catalog), [18, 48, 16, 24, 24, 10],
+    'Copy a product_code from here. This tab is ignored when you upload.');
+  addReference(wb, 'Existing variants', existingVariantRows(catalog), [18, 42, 14, 10, 24, 8, 10, 10],
+    'Colour and size must be typed exactly like this to update an option. Ignored on upload.');
+
+  /* ---- Lists (hidden): helper formulas behind the dropdowns. Existing values first, then what is typed in this file ----
+   *   A-C animals (raw, running count, compact)      D-G "animal|category" (raw, sort rank, sorted key, name)
+   *   H-K "animal|category|subcategory" (same four)  L-N product codes from the Products tab (raw, count, compact)
+   * Keys are kept sorted so one OFFSET/MATCH picks exactly the block that belongs to the chosen parent. */
   const lists = wb.addWorksheet('Lists', { state: 'hidden' });
   const uniq = (arr) => [...new Map(arr.map((n) => [String(n).toLowerCase(), n])).values()].sort((a, b) => String(a).localeCompare(String(b)));
-  const animalsEx = uniq((catalog.animals || []).map((a) => a.name));
-  const catsEx = uniq((catalog.categories || []).filter((c) => !c.parent).map((c) => c.name));
-  const subsEx = uniq((catalog.categories || []).filter((c) => c.parent).map((c) => c.name));
-  const LIST_LEN = 600;
-  const fillList = (colIdx, existing, sheetName, srcCol) => {
-    existing.forEach((n, i) => { lists.getCell(i + 1, colIdx).value = n; });
-    for (let k = 0; k < MAX_ROWS; k++) {
-      const srcRow = FIRST_DATA_ROW + k;
-      lists.getCell(existing.length + k + 1, colIdx).value = { formula: `IF('${sheetName}'!$${srcCol}${srcRow}="","",'${sheetName}'!$${srcCol}${srcRow})` };
+  const animals = catalog.animals || [];
+  const categories = catalog.categories || [];
+  const animalName = new Map(animals.map((a) => [String(a._id), a.name]));
+  const catById = new Map(categories.map((c) => [String(c._id), c]));
+  const animalsEx = uniq(animals.map((a) => a.name));
+  const catKeys = uniq(categories.filter((c) => !c.parent && animalName.has(String(c.petType)))
+    .map((c) => `${animalName.get(String(c.petType))}|${c.name}`));
+  const subKeys = uniq(categories.filter((c) => c.parent && catById.has(String(c.parent)) && animalName.has(String(c.petType)))
+    .map((c) => `${animalName.get(String(c.petType))}|${catById.get(String(c.parent)).name}|${c.name}`));
+
+  const put = (ref, formula) => { lists.getCell(ref).value = { formula }; };
+  /** raw column: existing values, then one formula per fill-in row */
+  const rawColumn = (col, existing, typed) => {
+    existing.forEach((v, i) => { lists.getCell(`${col}${i + 1}`).value = v; });
+    for (let k = 0; k < MAX_ROWS; k++) put(`${col}${existing.length + k + 1}`, typed(FIRST_DATA_ROW + k));
+    return existing.length + MAX_ROWS;
+  };
+  /** drop the blanks, keeping order */
+  const compact = (raw, count, out, n) => {
+    for (let i = 1; i <= n; i++) {
+      put(`${count}${i}`, `${i === 1 ? '0' : `${count}${i - 1}`}+IF(${raw}${i}="",0,1)`);
+      put(`${out}${i}`, `IF(${i}>$${count}$${n},"",INDEX($${raw}$1:$${raw}$${n},MATCH(${i},$${count}$1:$${count}$${n},0)))`);
     }
   };
-  fillList(1, animalsEx, 'Animals', 'B');
-  fillList(2, catsEx, 'Categories', 'C');
-  fillList(3, subsEx, 'Subcategories', 'D');
-  const listFormula = (col) => `OFFSET(Lists!$${col}$1,0,0,MAX(1,COUNTIF(Lists!$${col}$1:$${col}$${LIST_LEN + 600},"?*")),1)`;
-  const REF_LIST = { animalRef: listFormula('A'), categoryRef: listFormula('B'), subcategoryRef: listFormula('C') };
+  /** drop the blanks and sort, so keys with the same parent sit together */
+  const sorted = (raw, rank, key, name, n, parts) => {
+    const all = `$${raw}$1:$${raw}$${n}`;
+    for (let i = 1; i <= n; i++) {
+      put(`${rank}${i}`, `IF(${raw}${i}="","",SUMPRODUCT((${all}<>"")*(${all}<${raw}${i}))+COUNTIF($${raw}$1:${raw}${i},${raw}${i}))`);
+      put(`${key}${i}`, `IFERROR(INDEX(${all},MATCH(${i},$${rank}$1:$${rank}$${n},0)),"")`);
+      // the part after the last "|"
+      const afterFirst = `MID(${key}${i},FIND("|",${key}${i})+1,200)`;
+      put(`${name}${i}`, `IFERROR(${parts === 2 ? afterFirst : `MID(${afterFirst},FIND("|",${afterFirst})+1,200)`},"")`);
+    }
+  };
+  const t = (sheet, col, r) => `'${sheet}'!$${col}${r}`;
+  const nAnimal = rawColumn('A', animalsEx, (r) => `IF(${t('Animals', 'B', r)}="","",${t('Animals', 'B', r)})`);
+  compact('A', 'B', 'C', nAnimal);
+  const nCat = rawColumn('D', catKeys, (r) => `IF(OR(${t('Categories', 'B', r)}="",${t('Categories', 'C', r)}=""),"",${t('Categories', 'B', r)}&"|"&${t('Categories', 'C', r)})`);
+  sorted('D', 'E', 'F', 'G', nCat, 2);
+  const nSub = rawColumn('H', subKeys, (r) => `IF(OR(${t('Subcategories', 'B', r)}="",${t('Subcategories', 'C', r)}="",${t('Subcategories', 'D', r)}=""),"",${t('Subcategories', 'B', r)}&"|"&${t('Subcategories', 'C', r)}&"|"&${t('Subcategories', 'D', r)})`);
+  sorted('H', 'I', 'J', 'K', nSub, 3);
+  const nCode = rawColumn('L', [], (r) => `IF(${t('Products', 'B', r)}="","",${t('Products', 'B', r)}&"")`);
+  compact('L', 'M', 'N', nCode);
+
+  const flat = (countCol, outCol, n) => `OFFSET(Lists!$${outCol}$1,0,0,MAX(1,Lists!$${countCol}$${n}),1)`;
+  const under = (keyCol, nameCol, n, prefix) =>
+    `OFFSET(Lists!$${nameCol}$1,MATCH(${prefix},Lists!$${keyCol}$1:$${keyCol}$${n},0)-1,0,COUNTIF(Lists!$${keyCol}$1:$${keyCol}$${n},${prefix}),1)`;
+
+  /** dropdown and "still valid?" rule for a cell that refers to a name, using the parent cells on the same row */
+  const reference = (kind, letter, letterOf) => {
+    const cell = `$${letter}${FIRST_DATA_ROW}`;
+    const a = `$${letterOf('animal')}${FIRST_DATA_ROW}`;
+    const c = `$${letterOf('category')}${FIRST_DATA_ROW}`;
+    const rule = (list, bad, error) => ({ list, invalid: `AND(${cell}<>"",${bad})`, error });
+    if (kind === 'animalRef') return rule(flat('B', 'C', nAnimal), `COUNTIF(Lists!$C$1:$C$${nAnimal},${cell})=0`, 'Pick an animal from the list. For a new one, type it on the Animals tab first.');
+    if (kind === 'categoryRef') return rule(under('F', 'G', nCat, `${a}&"|*"`), `COUNTIF(Lists!$F$1:$F$${nCat},${a}&"|"&${cell})=0`, 'Choose the animal first, then one of its categories. For a new one, add it on the Categories tab first.');
+    if (kind === 'subcategoryRef') return rule(under('J', 'K', nSub, `${a}&"|"&${c}&"|*"`), `COUNTIF(Lists!$J$1:$J$${nSub},${a}&"|"&${c}&"|"&${cell})=0`, 'Choose the animal and category first. For a new subcategory, add it on the Subcategories tab first.');
+    return rule(flat('M', 'N', nCode), `COUNTIF(Lists!$N$1:$N$${nCode},${cell})=0`, 'Type this code on the Products tab first, then pick it here.');
+  };
+  const REF_KINDS = new Set(['animalRef', 'categoryRef', 'subcategoryRef', 'productRef']);
 
   /* ---- fill-in tabs ---- */
   for (const key of SHEET_KEYS) {
@@ -237,6 +337,8 @@ export async function buildWorkbook(catalog = {}, data = null) {
     rowNames.height = 22;
     rowEx.height = 30;
 
+    const letterOf = (k) => { const at = cols.findIndex((c) => c.key === k); return at < 0 ? 'A' : colLetter(at + 2); };
+
     cols.forEach((c, i) => {
       const colNo = i + 2;
       const letter = colLetter(colNo);
@@ -252,8 +354,11 @@ export async function buildWorkbook(catalog = {}, data = null) {
       else if (c.kind === 'int') v = { ...base, type: 'whole', operator: 'between', formulae: [c.min ?? 0, c.max ?? 1000000], error: `Whole number from ${c.min ?? 0} to ${c.max ?? 1000000}, digits only.` };
       else if (c.kind === 'money') v = { ...base, type: 'decimal', operator: 'between', formulae: [0, 10000000], error: 'Digits only, in rupees (like 899 or 899.50). No ₹ sign or commas.' };
       else if (c.kind === 'decimal') v = { ...base, type: 'decimal', operator: 'between', formulae: [0, 1000], error: 'A number, 0 or more (like 12.5).' };
-      else if (REF_LIST[c.kind]) v = { ...base, type: 'list', formulae: [REF_LIST[c.kind]], errorStyle: 'warning', error: 'This name is not in the list. It must exist already or be on the matching tab of this file. Keep it anyway?' };
-      else if (c.kind === 'productRef') v = { ...base, type: 'list', formulae: [`OFFSET(Products!$B$${FIRST_DATA_ROW},0,0,MAX(1,COUNTIF(Products!$B$${FIRST_DATA_ROW}:$B$${LAST_DATA_ROW},"?*")),1)`], errorStyle: 'warning', error: 'This code is not on the Products tab. Keep it anyway?' };
+      else if (REF_KINDS.has(c.kind)) {
+        const ref = reference(c.kind, letter, letterOf);
+        v = { ...base, type: 'list', formulae: [ref.list], error: ref.error };
+        ws.addConditionalFormatting({ ref: range, rules: [{ type: 'expression', priority: 1, formulae: [ref.invalid], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFCA5A5' } } } }] });
+      }
       else if (c.max && c.kind !== 'list' && c.kind !== 'image') v = { ...base, type: 'textLength', operator: 'between', formulae: [c.min ?? 0, c.max], error: `${c.min ? `${c.min} to ` : 'Up to '}${c.max} characters.` };
       else v = { ...base };
       if (v.type) ws.dataValidations.add(range, v);
@@ -269,6 +374,7 @@ export async function buildWorkbook(catalog = {}, data = null) {
       });
     });
   }
+  if (decorate) await decorate(wb); // optional: lets a caller (the test-pack generator) add its own tab
   return wb.xlsx.writeBuffer();
 }
 
@@ -295,10 +401,12 @@ export function buildCsvZip(catalog = {}, data = null) {
   }
   zip.addFile('guide.csv', toCsv([['Topic', 'Explanation'], ...guideLines().map((l) => (l.h ? [l.h, ''] : [l.k, l.v]))]));
   zip.addFile('existing_catalog.csv', toCsv(existingCatalogRows(catalog)));
+  zip.addFile('existing_products.csv', toCsv(existingProductRows(catalog)));
+  zip.addFile('existing_variants.csv', toCsv(existingVariantRows(catalog)));
   zip.addFile('READ_ME_FIRST.txt', Buffer.from(
     'Fill in animals.csv, categories.csv, subcategories.csv, products.csv and variants.csv, then upload them in the admin panel.\r\n' +
     'You only need the files you use. products.csv is where most people start.\r\n' +
-    'guide.csv and existing_catalog.csv are for reading only. Do NOT upload them.\r\n' +
+    'guide.csv and the existing_*.csv files are for reading only. Do NOT upload them.\r\n' +
     'Lines that start with # are help lines and are ignored. Type your own rows below them.\r\n', 'utf8'));
   return zip.toBuffer();
 }

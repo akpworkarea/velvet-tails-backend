@@ -119,7 +119,8 @@ export const SHEETS = {
       col('personalization_max_chars', { kind: 'int', min: 1, max: 60, rule: 'Characters per line, 1 to 60. Blank = 20.', example: '20' }),
       col('personalization_fee', { kind: 'money', rule: 'Extra charge per item in RUPEES. Blank = included free.', example: '99' }),
       col('personalization_required', { kind: 'bool', rule: 'TRUE if the customer MUST enter engraving text. Blank means FALSE.', example: 'FALSE' }),
-      col('personalization_instructions', { max: 300, rule: 'Help text shown to the customer. Up to 300 characters.', example: 'Letters and numbers only' })
+      col('personalization_instructions', { max: 300, rule: 'Help text shown to the customer. Up to 300 characters.', example: 'Letters and numbers only' }),
+      col('related_codes', { kind: 'list', rule: 'Products to show under "Complete the look": their product codes separated with | (up to 12). Codes from the "Existing products" tab or from this file. Blank = no change.', example: 'VT-0002|LEASH-001' })
     ]
   },
   variants: {

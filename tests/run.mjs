@@ -66,7 +66,7 @@ const S = { serverLog: () => serverLog, admin: await login('admin@t.com', 'Admin
 ok('logins work', S.admin && S.t1 && S.t2);
 
 const only = process.argv[2]; // e.g. `npm test -- phase2`
-for (const suite of ['phase01', 'phase2', 'phase3']) {
+for (const suite of ['phase01', 'phase2', 'phase3', 'phase4']) {
   if (only && only !== suite) continue;
   await (await import(`./${suite}.mjs`)).default(S);
 }

@@ -325,6 +325,18 @@ export async function runImport({ items, mode, updateStock = false, approve = []
     await onProgress({ ...progress });
   }
 
+  /* ---------- related products: linked last, so a code can point to a product created by this same file ---------- */
+  for (const it of ordered.filter((i) => i.kind === 'product' && i.data.relatedCodes?.length)) {
+    const res = results.get(it.id);
+    if (res?.outcome !== 'created' && res?.outcome !== 'updated') continue;
+    const found = await Product.find({ productCode: { $in: it.data.relatedCodes } }).select('productCode').lean();
+    const idByCode = new Map(found.map((p) => [p.productCode, p._id]));
+    const ids = it.data.relatedCodes.map((c) => idByCode.get(c)).filter(Boolean);
+    const missing = it.data.relatedCodes.filter((c) => !idByCode.has(c));
+    if (ids.length) await Product.updateOne({ _id: res.docId }, { $set: { relatedProducts: ids } });
+    if (missing.length) res.message = `Saved, but these related codes could not be linked (not imported): ${missing.join(', ')}`;
+  }
+
   /* variants report the outcome of their product */
   for (const it of items.filter((i) => i.kind === 'variant')) {
     const prod = ordered.find((p) => p.kind === 'product' && p.data.code === it.data.code);

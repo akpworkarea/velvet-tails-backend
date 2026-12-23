@@ -2,6 +2,7 @@ import PetType from '../../models/PetType.js';
 import Category from '../../models/Category.js';
 import Product from '../../models/Product.js';
 import { SHEET_KEYS } from './columns.js';
+import { splitList } from './text.js';
 
 /** product codes and variant SKUs mentioned in the parsed sheets (so we only load what we need) */
 export const extractKeys = (sheets) => {
@@ -11,6 +12,7 @@ export const extractKeys = (sheets) => {
     for (const { cells } of sheets[kind]?.rows || []) {
       const c = String(cells.product_code || '').trim().toUpperCase();
       if (c) codes.add(c);
+      for (const r of splitList(cells.related_codes)) codes.add(r.toUpperCase());
       const s = String(cells.variant_sku || '').trim().toUpperCase();
       if (s) skus.add(s);
     }
@@ -32,6 +34,13 @@ export async function loadSnapshot(sheets) {
     for (const p of await Product.find({ productCode: { $in: codes } }).lean()) productsByCode.set(p.productCode, p);
   }
 
+  // codes of the products already linked to the ones in this file, for the before -> after view
+  const relatedCodeById = new Map();
+  const relatedIds = [...productsByCode.values()].flatMap((p) => p.relatedProducts || []);
+  if (relatedIds.length) {
+    for (const p of await Product.find({ _id: { $in: relatedIds } }).select('productCode').lean()) relatedCodeById.set(String(p._id), p.productCode || '');
+  }
+
   const skuOwner = new Map();
   if (skus.length) {
     const owners = await Product.find({ 'variants.sku': { $in: skus } }).select('productCode variants.sku').lean();
@@ -44,5 +53,5 @@ export async function loadSnapshot(sheets) {
     if (!titles.has(k)) titles.set(k, new Map());
     titles.get(k).set(String(p.title).toLowerCase(), { code: p.productCode || '', title: p.title });
   }
-  return { animals, categories, productsByCode, skuOwner, titles };
+  return { animals, categories, productsByCode, relatedCodeById, skuOwner, titles };
 }
