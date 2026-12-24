@@ -1654,7 +1654,7 @@ router.get('/settings', async (req, res) => {
 
 router.put('/settings', async (req, res) => {
   try {
-    const { freeShippingThreshold, flatShippingRate, maxQtyPerItem, dispatchCutoffHour, deliveryDaysMin, deliveryDaysMax, timezone, maxCartLines, reviewsRequirePurchase, reviewsAutoApprove, popularSearches } = req.body;
+    const { freeShippingThreshold, flatShippingRate, maxQtyPerItem, dispatchCutoffHour, deliveryDaysMin, deliveryDaysMax, timezone, maxCartLines, reviewsRequirePurchase, reviewsAutoApprove, popularSearches, newsletterDailyLimit } = req.body;
     const update = {};
     if (freeShippingThreshold != null) update.freeShippingThreshold = Math.round(Number(freeShippingThreshold) * 100);
     if (flatShippingRate != null) update.flatShippingRate = Math.round(Number(flatShippingRate) * 100);
@@ -1672,6 +1672,13 @@ router.put('/settings', async (req, res) => {
     }
     if (reviewsRequirePurchase != null) update.reviewsRequirePurchase = toBool(reviewsRequirePurchase);
     if (reviewsAutoApprove != null) update.reviewsAutoApprove = toBool(reviewsAutoApprove);
+    if (newsletterDailyLimit != null) {
+      const n = Number(newsletterDailyLimit);
+      if (String(newsletterDailyLimit).trim() === '' || !Number.isSafeInteger(n) || n < 0) {
+        return res.status(400).json({ error: 'Daily newsletter limit must be a whole number, 0 or more' });
+      }
+      update.newsletterDailyLimit = n;
+    }
     if (timezone != null) {
       try { new Intl.DateTimeFormat('en-GB', { timeZone: String(timezone) }); }
       catch { return res.status(400).json({ error: 'Unknown timezone (use an IANA name like Asia/Kolkata)' }); }

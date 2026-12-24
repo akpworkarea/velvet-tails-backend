@@ -16,7 +16,7 @@ const dbName = new URL(uri).pathname.replace('/', '');
 if (!/test/i.test(dbName)) { console.error(`Refusing to run: database "${dbName}" does not look like a test database (name must contain "test").`); process.exit(2); }
 
 const env = {
-  ...process.env, MONGO_URI: uri, NODE_ENV: 'development', PORT: String(PORT),
+  ...process.env, MONGO_URI: uri, NODE_ENV: 'development', PORT: String(PORT), NEWSLETTER_WORKER: 'off', NEWSLETTER_SEND_DELAY_MS: '0',
   JWT_ACCESS_SECRET: 'test-access', JWT_REFRESH_SECRET: 'test-refresh',
   PAYU_MERCHANT_KEY: 'k', PAYU_MERCHANT_SALT: 'testsalt', BACKEND_URL: BASE, FRONTEND_URL: 'http://localhost:5173',
   SHIPROCKET_MOCK_MODE: 'true'
@@ -66,7 +66,7 @@ const S = { serverLog: () => serverLog, admin: await login('admin@t.com', 'Admin
 ok('logins work', S.admin && S.t1 && S.t2);
 
 const only = process.argv[2]; // e.g. `npm test -- phase2`
-for (const suite of ['phase01', 'phase2', 'phase3', 'phase4']) {
+for (const suite of ['phase01', 'phase2', 'phase3', 'phase4', 'newsletter', 'campaigns']) {
   if (only && only !== suite) continue;
   await (await import(`./${suite}.mjs`)).default(S);
 }

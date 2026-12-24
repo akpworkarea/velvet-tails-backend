@@ -287,6 +287,7 @@ import express from "express";
 import 'dotenv/config';
 import crypto from 'crypto';
 import newsletterRoutes from './routes/newsletter.js';
+import adminNewsletterRoutes from './routes/adminNewsletter.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -482,6 +483,7 @@ app.use('/api/admin/banners', adminLimiter, authenticate, requireAdmin, adminBan
 app.use('/api/admin/import', adminLimiter, authenticate, requireAdmin, adminImportRoutes); // bulk product import (must come before /api/admin)
 app.use('/api/admin/contact', adminLimiter, authenticate, requireAdmin, contactAdmin);
 app.use('/api/admin/waitlist', adminLimiter, authenticate, requireAdmin, waitlistAdmin);
+app.use('/api/admin/newsletter', adminLimiter, authenticate, requireAdmin, adminNewsletterRoutes);
 app.use('/api/admin/products/:productId/variants', adminLimiter, authenticate, requireAdmin, adminVariantRoutes);
 app.use('/api/admin', adminLimiter, adminRoutes);
 
@@ -600,4 +602,4 @@ process.on('SIGTERM', gracefulShutdown);
 // Not code: also delete the ALLOW_AI_STUDIO env variable from your
 // .env / hosting dashboard (Render) once you remove blocks 1 and 2,
 // and revert the 2 marked spots in routes/auth.js (cookie flags).
-// ---------------------------------------------------------------------
+// ---------------------------------------------------------------------

@@ -538,6 +538,24 @@ if (process.env.NODE_ENV === 'production') {
 /**
  * Helper to check if credentials are dummy or missing
  */
+/**
+ * One sender for every email: EMAIL_FROM_NAME + the address in EMAIL_FROM.
+ * Also accepts the older combined form  Name <address>.
+ */
+export const senderAddress = () => {
+  const raw = String(process.env.EMAIL_FROM || '').trim().replace(/^'(.*)'$/, '$1');
+  const combined = raw.match(/^(.*)<([^<>]+)>"?$/);
+  const address = (combined ? combined[2] : raw).trim() || process.env.EMAIL_USER || 'noreply@thevelvettails.com';
+  const oldName = combined ? combined[1].replace(/"/g, '').trim() : '';
+  return { name: process.env.EMAIL_FROM_NAME || oldName || 'The Velvet Tails', address };
+};
+
+/** For newsletters: throws on failure so the caller can see why. */
+export const sendBulkMail = async (mailOptions) => {
+  if (isDummyEmailConfig()) return sendMailSafely(mailOptions);
+  return transporter.sendMail({ from: senderAddress(), ...mailOptions });
+};
+
 const isDummyEmailConfig = () => {
   const user = process.env.EMAIL_USER;
   const pass = process.env.EMAIL_PASS;
@@ -581,7 +599,7 @@ export const sendVerificationEmail = async (email, name, token) => {
     }
 
     const mailOptions = {
-      from: process.env.EMAIL_FROM || '"The Velvet Tails" <noreply@thevelvettails.com>',
+      from: senderAddress(),
       to: email,
       subject: 'Verify Your Email - The Velvet Tails',
       html: `<p>Hi ${name}, verify your email here: <a href="${verificationUrl}">${verificationUrl}</a></p>`
@@ -602,7 +620,7 @@ export const sendVerificationEmail = async (email, name, token) => {
 export const sendOrderConfirmationEmail = async (order, user) => {
   try {
     const mailOptions = {
-      from: process.env.EMAIL_FROM,
+      from: senderAddress(),
       to: user.email,
       subject: `Order Confirmation - ${order.orderNumber}`,
       html: `<p>Hi ${user.name}, order #${order.orderNumber} confirmed!</p>`
@@ -621,7 +639,7 @@ export const sendOrderConfirmationEmail = async (order, user) => {
 export const sendShippingNotificationEmail = async (order, user) => {
   try {
     const mailOptions = {
-      from: process.env.EMAIL_FROM,
+      from: senderAddress(),
       to: user.email,
       subject: `Order Shipped - ${order.orderNumber}`,
       html: `<p>Hi ${user.name}, order #${order.orderNumber} has shipped!</p>`
@@ -640,7 +658,7 @@ export const sendShippingNotificationEmail = async (order, user) => {
 export const sendRefundApprovalEmail = async (order, user) => {
   try {
     const mailOptions = {
-      from: process.env.EMAIL_FROM,
+      from: senderAddress(),
       to: user.email,
       subject: `Refund Approved - ${order.orderNumber}`,
       html: `<p>Refund approved for order #${order.orderNumber}</p>`
@@ -659,7 +677,7 @@ export const sendRefundApprovalEmail = async (order, user) => {
 export const sendRefundRejectionEmail = async (order, user, reason) => {
   try {
     const mailOptions = {
-      from: process.env.EMAIL_FROM,
+      from: senderAddress(),
       to: user.email,
       subject: `Refund Update - ${order.orderNumber}`,
       html: `<p>Refund declined for order #${order.orderNumber}. Reason: ${reason}</p>`
@@ -678,7 +696,7 @@ export const sendRefundRejectionEmail = async (order, user, reason) => {
 export const sendOrderCancellationEmail = async (order, user) => {
   try {
     const mailOptions = {
-      from: process.env.EMAIL_FROM,
+      from: senderAddress(),
       to: user.email,
       subject: `Order Cancelled - ${order.orderNumber}`,
       html: `<p>Order #${order.orderNumber} cancelled.</p>`
@@ -694,7 +712,7 @@ export const sendOrderCancellationEmail = async (order, user) => {
 export const sendDeliveryEmail = async (order, userEmail) => {
   try {
     const mailOptions = {
-      from: `"Velvet Tails" <${process.env.EMAIL_FROM}>`,
+      from: senderAddress(),
       to: userEmail,
       subject: `Order Delivered - ${order.orderNumber}`,
       html: `<p>Order #${order.orderNumber} delivered!</p>`
@@ -708,4 +726,4 @@ export const sendDeliveryEmail = async (order, userEmail) => {
 };
 /** Generic sender used by the newer flows (same mock-in-development behaviour as the helpers above). */
 export const sendMail = (mailOptions) =>
-  sendMailSafely({ from: process.env.EMAIL_FROM || '"The Velvet Tails" <noreply@thevelvettails.com>', ...mailOptions });
+  sendMailSafely({ from: senderAddress(), ...mailOptions });

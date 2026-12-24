@@ -52,3 +52,4 @@ const formLimiter = (envKey, prodMax, windowMin, message) => rateLimit({
 export const forgotPasswordLimiter = formLimiter('RATE_LIMIT_FORGOT', 5, 60, 'Too many reset requests. Please try again in an hour.');
 export const contactLimiter = formLimiter('RATE_LIMIT_CONTACT', 5, 60, 'Too many messages. Please try again later.');
 export const trackLimiter = formLimiter('RATE_LIMIT_TRACK', 20, 15, 'Too many tracking requests. Please try again in a few minutes.');
+export const newsletterLimiter = formLimiter('RATE_LIMIT_NEWSLETTER', 10, 15, 'Too many newsletter requests. Please try again in a few minutes.');

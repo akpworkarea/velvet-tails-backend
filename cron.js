@@ -1,6 +1,17 @@
 import cron from 'node-cron';
 import { expirePendingOrders } from './jobs/expirePendingOrders.js';
 import { notifyBackInStock } from './jobs/backInStockNotifier.js';
+import { processQueue } from './services/newsletterSender.js';
+
+// newsletter campaigns waiting to be sent
+cron.schedule('* * * * *', async () => {
+  if (process.env.NEWSLETTER_WORKER === 'off') return;
+  try {
+    await processQueue();
+  } catch (err) {
+    console.error('Newsletter job failed:', err);
+  }
+});
 
 cron.schedule('*/5 * * * *', async () => {
   console.log('Running pending order expiry job...');

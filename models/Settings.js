@@ -16,6 +16,8 @@ const SettingsSchema = new mongoose.Schema({
   maxCartLines: { type: Number, default: 40, min: 1 },
   reviewsRequirePurchase: { type: Boolean, default: true },                                      // only delivered-order buyers may review
   reviewsAutoApprove: { type: Boolean, default: true },
+  // newsletter emails per rolling 24 hours; 0 pauses sending
+  newsletterDailyLimit: { type: Number, default: 300, min: 0, validate: Number.isInteger },
   popularSearches: [{ type: String, trim: true, maxlength: 40 }]                                 // admin-pinned "Popular searches" (shown before the automatic ones)                                           // false = every review waits for admin approval
 }, { timestamps: true });
 
