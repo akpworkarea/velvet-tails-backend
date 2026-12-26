@@ -54,42 +54,104 @@ export const newsletterUnsubscribeEmail = ({ url }) => ({
   html: layout('Unsubscribe from our newsletter', `<p>Use this button to stop receiving our newsletter.</p>${button(url, 'Unsubscribe')}${small('If you didn\'t ask for this, ignore this email and nothing will change.')}`)
 });
 
+const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const GRAVITY = { top: 'north', center: 'center', bottom: 'south' };
+
 /**
- * The newsletter's light formatting: "# heading", "- list item", **bold**, [text](https://link).
- * Everything is escaped first, so typed HTML stays text.
+ * Mail apps cannot crop, so Cloudinary does it. The part to keep travels with the address
+ * as "#keep=top|center|bottom". Other hosts are shown uncropped.
+ */
+export const cropUrl = (value, ratio, width = 1200) => {
+  const [url, fragment = ''] = String(value).split('#');
+  const keep = fragment.match(/(?:^|&)keep=(top|center|bottom)(?:&|$)/)?.[1] || 'center';
+  if (!ratio || !/^https?:\/\/res\.cloudinary\.com\/[^?]+\/upload\//i.test(url)) return url;
+  return url.replace('/upload/', `/upload/c_fill,ar_${ratio},g_${GRAVITY[keep]},w_${width}/`);
+};
+
+const img = (url, ratio, width) =>
+  `<img src="${attr(cropUrl(url, ratio, width))}" alt="" style="display:block;width:100%;height:auto;border-radius:12px">`;
+const block = (url, ratio) => `<div style="margin:0 0 10px">${img(url, ratio)}</div>`;
+
+/** Records from before banners: a single `imageUrl`, or layout "grid" with the first image as banner. */
+export const normalizePictures = ({ images, imageUrl, imageLayout, imageBanner, bannerUrl, bannerShape } = {}) => {
+  let list = (images?.length ? images : [imageUrl]).map((v) => String(v ?? '').trim()).filter(Boolean);
+  let banner = String(bannerUrl ?? '').trim();
+  let layout = imageLayout;
+  let shape = ['2:1', '3:1', 'original'].includes(bannerShape) ? bannerShape : '2:1';
+  if (layout === 'grid') {
+    layout = 'two';
+    if (!banner && imageBanner !== false && list.length) {
+      [banner, ...list] = list;
+      shape = 'original';
+    }
+  }
+  return {
+    images: list,
+    imageLayout: ['two', 'three', 'onetwo'].includes(layout) ? layout : 'stack',
+    bannerUrl: banner,
+    bannerShape: shape
+  };
+};
+
+/** Table rows, which every mail app understands. A picture left alone fills its row. */
+const gallery = (list, layout) => {
+  const table = (cells) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed"><tr>${cells}</tr></table>`;
+  const cell = (inner, width) => `<td width="${width}" valign="top" style="padding:0 4px 8px">${inner}</td>`;
+  const size = { two: 2, three: 3, onetwo: 3 }[layout] || 1;
+  let html = '';
+  for (let i = 0; i < list.length; i += size) {
+    const row = list.slice(i, i + size);
+    if (row.length === 1) html += block(row[0], '2:1');
+    else if (layout === 'onetwo' && row.length === 3) {
+      html += table(cell(img(row[0], '1:1', 800), '66%') + cell(`${img(row[1], '1:1', 400)}<div style="height:8px;line-height:8px">&nbsp;</div>${img(row[2], '1:1', 400)}`, '34%'));
+    } else {
+      const width = `${Math.floor(100 / row.length)}%`;
+      html += table(row.map((u) => cell(img(u, '1:1', 600), width)).join(''));
+    }
+  }
+  return html;
+};
+
+/**
+ * The newsletter's light formatting: "# heading", "## subheading", "- list item", **bold**,
+ * [text](https://link) and "![](https://picture)" on its own line. Typed HTML stays text.
  */
 export const formatMessage = (text) => {
-  const clean = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const inline = (v) => clean(v)
+  // "#keep=top&w=half&at=left": what to keep when cropping, half width, and which side
+  const inTextPicture = (value) => {
+    const o = new URLSearchParams(value.split('#')[1] || '');
+    let photo = img(value, o.has('keep') ? '2:1' : '');
+    if (o.get('w') === 'half') {
+      const margin = { left: '0 auto 0 0', right: '0 0 0 auto' }[o.get('at')] || '0 auto';
+      photo = photo.replace('width:100%;', `width:50%;margin:${margin};`);
+    }
+    return `<div style="margin:10px 0">${photo}</div>`;
+  };
+  const inline = (v) => attr(v)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   let html = '';
   let list = false;
   for (const line of String(text || '').split(/\r?\n/)) {
     const item = line.match(/^- (.*)$/);
+    const picture = line.match(/^!\[\]\((https?:\/\/[^\s)]+)\)$/);
     if (!!item !== list) { html += item ? '<ul style="margin:6px 0;padding-left:20px">' : '</ul>'; list = !!item; }
     if (item) html += `<li>${inline(item[1])}</li>`;
+    else if (picture) html += inTextPicture(picture[1]);
+    else if (line.startsWith('## ')) html += `<h4 style="margin:10px 0 4px">${inline(line.slice(3))}</h4>`;
     else if (line.startsWith('# ')) html += `<h3 style="margin:12px 0 4px">${inline(line.slice(2))}</h3>`;
     else html += `<div>${line.trim() ? inline(line) : '&nbsp;'}</div>`;
   }
   return list ? `${html}</ul>` : html;
 };
 
-/** Pictures one below another, or two per row (a table, which every mail app understands). */
-const pictures = ({ images, imageUrl, imageLayout, imageBanner }) => {
-  const list = images?.length ? [...images] : imageUrl ? [imageUrl] : [];
-  const img = (url) => `<img src="${String(url).replace(/"/g, '&quot;')}" alt="" style="display:block;width:100%;height:auto;border-radius:12px">`;
-  const block = (url) => `<div style="margin:0 0 10px">${img(url)}</div>`;
-  if (imageLayout !== 'grid') return list.map(block).join('');
-  const banner = imageBanner !== false && list.length ? block(list.shift()) : '';
-  let rows = '';
-  for (let i = 0; i < list.length; i += 2) {
-    rows += `<tr>${[list[i], list[i + 1]].map((u) => `<td width="50%" valign="top" style="padding:0 4px 8px">${u ? img(u) : ''}</td>`).join('')}</tr>`;
-  }
-  return banner + (rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;margin:0 -4px">${rows}</table>` : '');
+const pictures = (content) => {
+  const { images, imageLayout, bannerUrl, bannerShape } = normalizePictures(content);
+  const banner = bannerUrl ? block(bannerUrl, bannerShape === 'original' ? '' : bannerShape) : '';
+  return banner + gallery(images, imageLayout);
 };
 
-export const newsletterCampaignEmail = ({ subject, message, images, imageUrl, imageLayout, imageBanner, buttonText, buttonUrl, unsubscribeUrl }) => ({
+export const newsletterCampaignEmail = ({ subject, message, buttonText, buttonUrl, unsubscribeUrl, ...content }) => ({
   subject,
-  html: layout(subject, `${pictures({ images, imageUrl, imageLayout, imageBanner })}<div style="line-height:1.6">${formatMessage(message)}</div>${buttonText && buttonUrl ? button(buttonUrl, buttonText) : ''}${small(`You get this because you subscribed. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a>`)}`)
+  html: layout(subject, `${pictures(content)}<div style="line-height:1.6">${formatMessage(message)}</div>${buttonText && buttonUrl ? button(buttonUrl, buttonText) : ''}${small(`You get this because you subscribed. <a href="${esc(unsubscribeUrl)}">Unsubscribe</a>`)}`)
 });

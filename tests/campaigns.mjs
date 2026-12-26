@@ -111,20 +111,44 @@ export default async function campaigns({ admin, t1 }) {
   ok('only that person is sent to again', again.length === 1 && again[0] === 'b@n.com' && detail.failed === 0 && detail.status === 'sent', [again, detail.failed]);
   ok('nothing left to retry', (await A('POST', `/campaigns/${cid}/retry`)).status === 409);
 
-  section('MULTIPLE IMAGES');
-  const pics = ['1', '2', '3'].map((n) => `https://example.com/${n}.jpg`);
-  const withPics = { ...news, subject: 'Pics', images: pics, imageLayout: 'grid', imageBanner: true };
-  let out = (await A('POST', '/preview', withPics)).json.html;
-  ok('all images appear in order', pics.every((u) => out.includes(u)) && out.indexOf(pics[0]) < out.indexOf(pics[1]), out);
-  ok('two per row uses a table under the banner', out.indexOf(pics[0]) < out.indexOf('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout'), out);
-  ok('seven images are refused', (await A('POST', '/campaigns', { ...news, images: Array(7).fill(pics[0]) })).status === 400);
-  ok('a non-web image is refused', (await A('POST', '/campaigns', { ...news, images: ['javascript:x'] })).status === 400);
-  r = await A('POST', '/drafts', withPics);
-  ok('a draft keeps images and layout', r.json.draft.images.length === 3 && r.json.draft.imageLayout === 'grid', r.json);
+  section('PICTURES');
+  const u = (n) => `https://res.cloudinary.com/demo/image/upload/v1/${n}.jpg`;
+  const shown = async (extra) => (await A('POST', '/preview', { ...news, ...extra })).json.html;
+  let out = await shown({ bannerUrl: `${u('ban')}#keep=top`, bannerShape: '3:1', images: [u('a'), u('b'), u('c')], imageLayout: 'two' });
+  ok('banner comes first, cropped to shape, keeping the top', out.includes('c_fill,ar_3:1,g_north') && out.indexOf('ban.jpg') < out.indexOf('a.jpg') && !out.includes('#keep'), out);
+  ok('grid pictures are square; a lone one fills its row', (out.match(/ar_1:1/g) || []).length === 2 && out.includes('ar_2:1,g_center,w_1200/v1/c.jpg'), out);
+  ok('one + two layout', (await shown({ images: [u('a'), u('b'), u('c')], imageLayout: 'onetwo' })).includes('width="66%"'));
+  ok('three per row', (await shown({ images: [u('a'), u('b'), u('c')], imageLayout: 'three' })).includes('width="33%"'));
+  out = await shown({ message: `Before\n![](${u('in')})\nAfter` });
+  ok('in-text picture sits between the words', out.indexOf('Before') < out.indexOf('in.jpg') && out.indexOf('in.jpg') < out.indexOf('After'), out);
+  out = await shown({ message: '## Small\n![](javascript:x)' });
+  ok('subheading renders; unsafe picture stays text', out.includes('>Small</h4>') && !out.includes('<img src="javascript'), out);
+  const over = { ...news, subject: 'Too many', bannerUrl: u('x'), images: Array(8).fill(u('y')), message: `![](${u('z')})\n![](${u('w')})` };
+  ok('eleven pictures are refused', (await A('POST', '/campaigns', over)).status === 400);
+  ok('a non-web banner is refused', (await A('POST', '/campaigns', { ...news, bannerUrl: 'javascript:x' })).status === 400);
+  r = await A('POST', '/drafts', { bannerUrl: u('ban'), bannerShape: '3:1', images: [u('a')], imageLayout: 'onetwo' });
+  ok('a draft keeps banner, shape and layout', r.json.draft.bannerShape === '3:1' && r.json.draft.imageLayout === 'onetwo' && r.json.draft.images.length === 1, r.json);
   await A('DELETE', `/drafts/${r.json.draft.id}`);
-  r = await A('POST', '/drafts', { imageUrl: pics[0] });
-  ok('an old single image is carried over', r.json.draft.images[0] === pics[0], r.json);
+  r = await A('POST', '/drafts', { images: [u('a'), u('b')], imageLayout: 'grid', imageBanner: true });
+  ok('an older draft keeps its banner', r.json.draft.bannerUrl === u('a') && r.json.draft.imageLayout === 'two' && r.json.draft.images.length === 1, r.json);
   await A('DELETE', `/drafts/${r.json.draft.id}`);
+
+  out = await shown({ message: `![](${u('half')}#w=half&at=right)` });
+  ok('half width picture sits on the chosen side', out.includes('width:50%;margin:0 0 0 auto') && !out.includes('ar_2:1') && !out.includes('#w='), out);
+  out = await shown({ message: `![](${u('both')}#keep=bottom&w=half)` });
+  ok('crop and half width work together', out.includes('g_south') && out.includes('width:50%;margin:0 auto'), out);
+
+  section('PRODUCT LINKS');
+  const { default: Product } = await import('../models/Product.js');
+  await Product.collection.insertMany([
+    { title: 'Velvet Collar (Plum)', slug: 'velvet-collar-plum', isActive: true },
+    { title: 'Hidden Collar', slug: 'hidden-collar', isActive: false }
+  ]);
+  r = await A('GET', '/products?q=coll');
+  ok('part of a word finds the product, hidden ones excluded', r.json.items.some((p) => p.slug === 'velvet-collar-plum') && !r.json.items.some((p) => p.slug === 'hidden-collar'), r.json);
+  ok('symbols in the search are safe', (await A('GET', '/products?q=(plum')).json.items.length === 1);
+  ok('product search is admin only', (await api('GET', '/api/admin/newsletter/products', { token: t1 })).status === 403);
+  await Product.collection.deleteMany({ slug: { $in: ['velvet-collar-plum', 'hidden-collar'] } });
 
   section('SENDER NAME');
   const saved = { from: process.env.EMAIL_FROM, name: process.env.EMAIL_FROM_NAME };

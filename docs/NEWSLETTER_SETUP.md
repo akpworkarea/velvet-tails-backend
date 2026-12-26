@@ -66,4 +66,6 @@ Frontend: `VITE_API_URL` must point to the backend (default `http://localhost:50
 ## Write screen and History
 - Formatting: bold, heading, list, link. Live preview (desktop / phone view); on tablet and phone use Edit / Preview.
 - History: tap a title for counts, the email, recipients, "Use again" and "Retry failed".
-- Images: up to 6 per newsletter (JPG, PNG or WebP, up to 8 MB each), any order, one below another or two per row.
+- Pictures: up to 10 per newsletter (JPG, PNG or WebP). Banner (2:1, 3:1 or original), a group above the text
+  (stacked, two, three, or one + two) and pictures inside the text. Large photos are shrunk before upload.
+- Cropping is done by Cloudinary, so it needs your real Cloudinary settings. Keep: top, centre or bottom.

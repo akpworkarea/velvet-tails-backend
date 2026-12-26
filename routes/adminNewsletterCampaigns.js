@@ -1,12 +1,13 @@
 // Write, test, send and history. Mounted inside /api/admin/newsletter (admin only).
 import express from 'express';
 import NewsletterCampaign from '../models/NewsletterCampaign.js';
+import Product from '../models/Product.js';
 import NewsletterDraft from '../models/NewsletterDraft.js';
 import NewsletterDelivery from '../models/NewsletterDelivery.js';
 import NewsletterSubscriber from '../models/NewsletterSubscriber.js';
 import { uploadBanner } from '../middleware/upload.js';
 import { sendBulkMail } from '../services/emailService.js';
-import { newsletterCampaignEmail } from '../services/mailTemplates.js';
+import { newsletterCampaignEmail, normalizePictures } from '../services/mailTemplates.js';
 import { dailyUsage, kickQueue } from '../services/newsletterSender.js';
 
 const router = express.Router();
@@ -21,19 +22,10 @@ const handle = (fn) => async (req, res) => {
   }
 };
 
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 10;
 const isUrl = (v) => /^https?:\/\/\S+$/i.test(v) && v.length <= 2000;
-
-/** The picture fields, reading records that still have the single `imageUrl`. */
-const pictureContent = (body = {}) => {
-  const list = Array.isArray(body.images) && body.images.length ? body.images : [body.imageUrl];
-  return {
-    images: list.map((v) => String(v ?? '').trim()).filter(Boolean),
-    imageUrl: '',
-    imageLayout: body.imageLayout === 'grid' ? 'grid' : 'stack',
-    imageBanner: body.imageBanner !== false
-  };
-};
+const inlineImages = (message) => [...String(message).matchAll(/^!\[\]\(([^\s)]*)\)$/gm)].map((m) => m[1]);
+const pictureContent = (body = {}) => ({ ...normalizePictures(body), imageUrl: '' });
 
 /** @returns {{ error: string } | { data: object }} */
 const readContent = (body = {}) => {
@@ -44,8 +36,9 @@ const readContent = (body = {}) => {
   };
   if (!data.subject || data.subject.length > 150) return { error: 'Enter a subject (up to 150 characters)' };
   if (!data.message || data.message.length > 10000) return { error: 'Enter a message (up to 10,000 characters)' };
-  if (data.images.length > MAX_IMAGES) return { error: `Up to ${MAX_IMAGES} images` };
-  if (!data.images.every(isUrl)) return { error: 'Each image must be a web address' };
+  const all = [data.bannerUrl, ...data.images, ...inlineImages(data.message)].filter(Boolean);
+  if (all.length > MAX_IMAGES) return { error: `Up to ${MAX_IMAGES} pictures in one newsletter` };
+  if (!all.every(isUrl)) return { error: 'Each picture must be a web address' };
   if (!data.buttonText !== !data.buttonUrl) return { error: 'A button needs both text and a link' };
   if (data.buttonText.length > 40) return { error: 'Button text: up to 40 characters' };
   if (data.buttonUrl && !/^https?:\/\/\S+$/i.test(data.buttonUrl)) return { error: 'The button link must start with http:// or https://' };
@@ -60,7 +53,11 @@ const draftContent = (body = {}) => {
     return [k, String(body[k] ?? '').slice(0, max)];
   }));
   const picture = pictureContent(body);
-  return { ...texts, ...picture, images: picture.images.filter((v) => v.length <= 2000).slice(0, MAX_IMAGES) };
+  return {
+    ...texts, ...picture,
+    bannerUrl: picture.bannerUrl.slice(0, 2000),
+    images: picture.images.filter((v) => v.length <= 2000).slice(0, MAX_IMAGES)
+  };
 };
 const presentDraft = (d) => ({ id: d._id, ...draftContent(d), updatedAt: d.updatedAt });
 
@@ -87,6 +84,15 @@ router.delete('/drafts/:id', handle(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// products for the link box: matches part of a word, unlike the store's text search
+router.get('/products', handle(async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 60);
+  const filter = { isActive: { $ne: false } };
+  if (q) filter.title = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+  const rows = await Product.find(filter).sort({ title: 1 }).limit(8).select('title slug').lean();
+  res.json({ items: rows.map((p) => ({ id: p._id, title: p.title, slug: p.slug })) });
+}));
+
 router.get('/quota', handle(async (req, res) => {
   const [usage, subscribed] = await Promise.all([dailyUsage(), NewsletterSubscriber.countDocuments({ status: 'subscribed' })]);
   res.json({ ...usage, subscribed });
@@ -97,6 +103,7 @@ router.post('/preview', handle(async (req, res) => {
   const data = draftContent(req.body);
   data.subject = data.subject || 'Your subject';
   data.images = data.images.filter(isUrl);
+  if (!isUrl(data.bannerUrl)) data.bannerUrl = '';
   if (!isUrl(data.buttonUrl)) data.buttonUrl = '#';
   res.json(newsletterCampaignEmail({ ...data, unsubscribeUrl: '#' }));
 }));
